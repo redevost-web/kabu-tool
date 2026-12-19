@@ -1,0 +1,76 @@
+# 株価・配当・業績を毎日取得して、暗号化したデータで公開ページを更新する
+name: 株価データの更新
+
+on:
+  schedule:
+    - cron: "30 7 * * 1-5"   # 平日 16:30（日本時間）。GitHub の都合で数十分遅れることがある
+  workflow_dispatch:          # 画面の「Run workflow」ボタンで手動でも動かせる
+
+permissions:
+  contents: write   # data.enc.js を保存するため
+  pages: write      # 公開ページを更新するため
+  id-token: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60   # EDINET の初回は過去10年分の一覧を調べるため長くかかる（数回に分けて進む）
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 部品を入れる
+        run: pip install -r requirements.txt
+
+      # EDINET・J-Quants の取得結果を、次回の実行に引き継ぐ（リポジトリには入れない）
+      - name: 前回の取得結果を戻す
+        uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: data-cache-${{ github.run_id }}
+          restore-keys: data-cache-
+
+      - name: データを取得して暗号化する
+        env:
+          HOLDINGS_CSV: ${{ secrets.HOLDINGS_CSV }}
+          DATA_PASSPHRASE: ${{ secrets.DATA_PASSPHRASE }}
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}     # 未登録なら EDINET は飛ばす
+          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}   # 未登録なら J-Quants は飛ばす
+        run: python fetch.py
+
+      - name: 取得結果を次回のために保存する
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: cache
+          key: data-cache-${{ github.run_id }}
+
+      - name: 暗号化したデータを保存する
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.enc.js
+          git diff --cached --quiet || git commit -m "データ更新 $(TZ=Asia/Tokyo date +'%Y-%m-%d %H:%M')"
+          git push
+
+      - name: 公開するファイルだけを集める
+        run: |
+          mkdir _site
+          cp index.html data.enc.js _site/
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4
