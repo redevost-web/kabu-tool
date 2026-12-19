@@ -1,0 +1,7 @@
+# 保有内容（株数・取得単価）と、暗号化していないデータは GitHub に上げない
+holdings.csv
+data.js
+__pycache__/
+_site/
+# EDINET・J-Quants の取得結果の保存場所（保有銘柄が分かるため、リポジトリには入れない）
+cache/
