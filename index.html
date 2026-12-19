@@ -537,7 +537,8 @@ const ED = (() => {
 
   // GitHub API
   async function gh(path, opt = {}) {
-    const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, {
+    // 末尾に「/」を付けると GitHub は 404 を返し、ブラウザは通信を止める（「Failed to fetch」になる）
+    const r = await fetch(`https://api.github.com/repos/${repo}${path ? "/" + path : ""}`, {
       ...opt, cache: "no-store",
       headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opt.headers || {}) },
     });
