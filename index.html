@@ -98,6 +98,23 @@
   #lock button { margin-top: 12px; width: 100%; padding: 9px; font-size: 15px; border: none; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
   #lock label { display: block; margin-top: 10px; font-size: 13px; color: var(--sub); }
   #lockmsg { color: var(--plus); font-size: 13px; margin-top: 8px; min-height: 1em; }
+  /* 銘柄の編集 */
+  .ed-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+  table.ed { border-collapse: collapse; width: max-content; min-width: 100%; }
+  .ed th { background: var(--head); color: var(--sub); font-size: 12px; font-weight: 500; padding: 6px; text-align: left; white-space: nowrap; }
+  .ed td { padding: 3px 4px; border-top: 1px solid var(--line); }
+  .ed input, .ed select { font-size: 13px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 4px; width: 100%; background: #fff; }
+  .ed input.bad { border-color: var(--plus); background: #fff5f5; }
+  .ed input.num { text-align: right; }
+  .ed button.del { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 4px 8px; cursor: pointer; color: var(--plus); }
+  .btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  .btns button, .gh button { font-size: 13px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
+  .btns button.primary, .gh button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btns button:disabled { opacity: .5; cursor: default; }
+  .gh { display: grid; grid-template-columns: max-content 1fr; gap: 8px 10px; align-items: center; max-width: 640px; }
+  .gh input { font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; width: 100%; }
+  #edmsg { font-size: 13px; margin-top: 6px; white-space: pre-wrap; } #edmsg.ng { color: var(--plus); } #edmsg.ok { color: #1a7f37; }
+  #edimport textarea { width: 100%; min-height: 120px; font-family: monospace; font-size: 12px; }
   #forget { float: right; font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; color: var(--sub); display: none; }
 </style>
 </head>
@@ -120,6 +137,7 @@
     <div class="tabs">
       <button data-tab="list" class="on">保有一覧</button>
       <button data-tab="cal">配当カレンダー</button>
+      <button data-tab="edit">銘柄の編集</button>
     </div>
     <section class="panel on" id="p-list">
       <div class="tools">
@@ -139,6 +157,41 @@
         <div class="cal" id="cal"></div>
         <div class="note">支払月は「権利確定月＋3か月」の目安です（holdings.csv の「支払日上書き」で直せます）。金額は、直近の1回あたり配当 × 株数で、税引前です。</div>
       </div>
+    </section>
+    <section class="panel" id="p-edit">
+      <div class="card" id="edoff" style="display:none">
+        <h2>銘柄の編集</h2>
+        <div class="note">この機能は、GitHub で公開している（合言葉で開く）ページでだけ使えます。手元で試すときは、holdings.csv を直してください。</div>
+      </div>
+      <div class="card" id="edconn" style="display:none">
+        <h2>GitHub との接続</h2>
+        <div class="gh">
+          <label for="ghrepo">リポジトリ</label><input id="ghrepo" placeholder="アカウント名/リポジトリ名">
+          <label for="ghtok">アクセストークン</label><input id="ghtok" type="password" placeholder="github_pat_ で始まる文字列" autocomplete="off">
+          <span></span><div><button class="primary" id="ghsave">接続する</button> <button id="ghclear">この端末の接続を消す</button></div>
+        </div>
+        <div class="note">アクセストークンは、合言葉で暗号化して、この端末にだけ保存します。作り方は手順書の「画面から銘柄を直す」の章にあります。</div>
+      </div>
+      <div class="card" id="edimport" style="display:none">
+        <h2>最初の取り込み</h2>
+        <div class="note">GitHub にまだ保有銘柄のファイル（holdings.enc.json）がありません。Mac の holdings.csv の中身を、見出しの行ごと貼り付けて「取り込む」を押してください。</div>
+        <textarea id="edpaste" placeholder="コード,銘柄名,セクター,株数,NISA株数,取得単価,優待,優待内容,支払日上書き,IRリンク"></textarea>
+        <div class="btns"><button id="edfromcsv" class="primary">取り込む</button><button id="edfromview">今の表示から作る（支払日上書きは一部だけ）</button></div>
+      </div>
+      <div class="card" id="edmain" style="display:none">
+        <h2>保有銘柄</h2>
+        <div class="ed-wrap"><table class="ed" id="edtbl"></table></div>
+        <div class="btns">
+          <button id="edadd">行を追加</button>
+          <button id="edreload">GitHub から読み直す（変更を取り消す）</button>
+          <button id="edsave" class="primary">保存して反映する</button>
+        </div>
+        <div class="note">
+          保存すると、保有銘柄を合言葉で暗号化して GitHub に書き込みます。その後、GitHub が自動で株価などを取り直し、数分でこのページに反映されます（再読み込みしてください）。<br>
+          優待：「あり」「なし」を選びます。支払日上書き：「権利確定月:支払月/日」を「;」で区切ります（例：3:6/24;9:12/1。日は省略できます）。
+        </div>
+      </div>
+      <div id="edmsg"></div>
     </section>
   </div>
 
@@ -178,6 +231,7 @@ function boot() {
     try {
       const data = await decryptData(E, pass);
       if (remember) localStorage.setItem(PASS_KEY, pass);
+      window.KABU_PASS = pass;  // 「銘柄の編集」で暗号化に使う（このページを開いている間だけ、メモリに置く）
       lock.style.display = "none"; main.style.display = ""; forget.style.display = "block";
       render(data);
     } catch (e) {
@@ -206,6 +260,7 @@ const suspicious = s => s.forecastFromYahoo && s.forecastPS != null && s.annualP
 
 function render(D) {
   const S = D.stocks;
+  window.KABU_DATA = D;
   S.forEach(s => {
     const dv = s.dividends || {};
     s.monthDiv = {};
@@ -435,7 +490,187 @@ function render(D) {
   route();
 }
 
+// ---- 銘柄の編集（保有銘柄を合言葉で暗号化し、GitHub の holdings.enc.json に保存する） ----
+const ED = (() => {
+  const HEAD = ["コード", "銘柄名", "セクター", "株数", "NISA株数", "取得単価", "優待", "優待内容", "支払日上書き", "IRリンク"];
+  const W = { "コード": 70, "銘柄名": 150, "セクター": 90, "株数": 80, "NISA株数": 80, "取得単価": 90, "優待": 80, "優待内容": 160, "支払日上書き": 130, "IRリンク": 200 };
+  const NUMS = ["株数", "NISA株数", "取得単価"];
+  const FILE = "holdings.enc.json", GH_KEY = "kabu-gh", ITER = 310000;
+  const $ = id => document.getElementById(id);
+  let rows = [], sha = null, token = null, repo = null, dirty = false;
+
+  // CSV（カンマ区切り。「"」で囲んだ値の中のカンマ・改行にも対応）
+  function parseCSV(text) {
+    const out = []; let row = [], f = "", q = false;
+    text = text.replace(/^\ufeff/, "");
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (q) { if (c === '"') { if (text[i + 1] === '"') { f += '"'; i++; } else q = false; } else f += c; }
+      else if (c === '"') q = true;
+      else if (c === ",") { row.push(f); f = ""; }
+      else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; row.push(f); out.push(row); row = []; f = ""; }
+      else f += c;
+    }
+    if (f !== "" || row.length) { row.push(f); out.push(row); }
+    return out.filter(r => r.some(x => x.trim() !== ""));
+  }
+  const cell = v => /[",\r\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v;
+  const toCSV = rs => [HEAD, ...rs.map(r => HEAD.map(h => (r[h] ?? "").toString().trim()))].map(r => r.map(cell).join(",")).join("\n") + "\n";
+  function fromCSV(text) {
+    const a = parseCSV(text);
+    if (!a.length) throw new Error("中身が空です。");
+    const head = a[0].map(s => s.trim());
+    if (!head.includes("コード")) throw new Error("1行目に見出し（コード,銘柄名,…）がありません。");
+    return a.slice(1).map(r => Object.fromEntries(HEAD.map(h => [h, (r[head.indexOf(h)] ?? "").trim()])));
+  }
+
+  // 暗号化（fetch.py の encrypt / decrypt と同じ手順）
+  const b64 = u => btoa(String.fromCharCode(...u));
+  async function encrypt(obj, pass) {
+    const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+    const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+    const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: ITER, hash: "SHA-256" },
+      base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(JSON.stringify(obj))));
+    return { v: 1, iter: ITER, salt: b64(salt), iv: b64(iv), ct: b64(ct) };
+  }
+
+  // GitHub API
+  async function gh(path, opt = {}) {
+    const r = await fetch(`https://api.github.com/repos/${repo}/${path}`, {
+      ...opt, cache: "no-store",
+      headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opt.headers || {}) },
+    });
+    if (r.status === 404) return null;
+    if (!r.ok) {
+      const t = await r.text();
+      const why = r.status === 401 ? "アクセストークンが違うか、期限が切れています。"
+        : r.status === 403 ? "アクセストークンに、このリポジトリへの書き込みの権限がありません。"
+        : r.status === 409 || r.status === 422 ? "別の端末で先に保存されたようです。「GitHub から読み直す」を押してから、もう一度直してください。" : "";
+      throw new Error(`GitHub の応答が ${r.status} でした。${why}\n${t.slice(0, 200)}`);
+    }
+    return r.json();
+  }
+  function guessRepo() {
+    const h = location.hostname;
+    if (!h.endsWith(".github.io")) return "";
+    const owner = h.split(".")[0], p = location.pathname.split("/").filter(Boolean)[0];
+    return `${owner}/${p || h}`;
+  }
+
+  // 表示
+  const msg = (t, cls = "") => { const m = $("edmsg"); m.textContent = t; m.className = cls; };
+  const show = (...ids) => ["edoff", "edconn", "edimport", "edmain"].forEach(i => { $(i).style.display = ids.includes(i) ? "" : "none"; });
+  function table() {
+    const t = $("edtbl");
+    t.innerHTML = "<thead><tr>" + HEAD.map(h => `<th>${h}</th>`).join("") + "<th></th></tr></thead><tbody></tbody>";
+    const tb = t.tBodies[0];
+    rows.forEach((r, i) => {
+      const tr = document.createElement("tr");
+      tr.innerHTML = HEAD.map(h => h === "優待"
+        ? `<td style="min-width:${W[h]}px"><select data-h="${h}"><option value="">未入力</option><option>あり</option><option>なし</option></select></td>`
+        : `<td style="min-width:${W[h]}px"><input data-h="${h}" ${NUMS.includes(h) ? 'class="num" inputmode="decimal"' : ""}></td>`).join("")
+        + `<td><button class="del" title="この行を消す">削除</button></td>`;
+      tr.querySelectorAll("[data-h]").forEach(el => {
+        el.value = r[el.dataset.h] ?? "";
+        el.oninput = el.onchange = () => { r[el.dataset.h] = el.value; dirty = true; el.classList.remove("bad"); };
+      });
+      tr.querySelector(".del").onclick = () => { rows.splice(i, 1); dirty = true; table(); };
+      tb.appendChild(tr);
+    });
+  }
+  function check() {
+    const errs = [], seen = new Set();
+    const bad = (i, h, t) => { errs.push(`${i + 1}行目「${h}」：${t}`); const el = $("edtbl").tBodies[0].rows[i]?.querySelector(`[data-h="${h}"]`); if (el) el.classList.add("bad"); };
+    rows.forEach((r, i) => {
+      r["コード"] = (r["コード"] || "").trim().toUpperCase();
+      const n = h => Number((r[h] || "").replace(/,/g, ""));
+      if (!/^[0-9A-Z]{4}$/.test(r["コード"])) bad(i, "コード", "証券コード4桁（英数字）を入れてください");
+      else if (seen.has(r["コード"])) bad(i, "コード", "同じコードが2回あります"); else seen.add(r["コード"]);
+      if (!(n("株数") > 0)) bad(i, "株数", "1以上の数字を入れてください");
+      if ((r["NISA株数"] || "") !== "" && !(n("NISA株数") >= 0 && n("NISA株数") <= n("株数"))) bad(i, "NISA株数", "0から株数までの数字を入れてください");
+      if (!(n("取得単価") >= 0) || (r["取得単価"] || "") === "") bad(i, "取得単価", "数字を入れてください");
+      const p = (r["支払日上書き"] || "").replace(/；/g, ";").replace(/\s/g, "");
+      if (p && !/^\d{1,2}:\d{1,2}(\/\d{1,2})?(;\d{1,2}:\d{1,2}(\/\d{1,2})?)*;?$/.test(p)) bad(i, "支払日上書き", "「3:6/24;9:12/1」の形で入れてください");
+      ["株数", "NISA株数", "取得単価"].forEach(h => { r[h] = (r[h] || "").replace(/,/g, "").trim(); });
+    });
+    return errs;
+  }
+
+  async function load() {
+    msg("GitHub から読み込んでいます…");
+    const f = await gh(`contents/${FILE}`);
+    if (!f) { sha = null; rows = []; show("edconn", "edimport"); msg(""); return; }
+    sha = f.sha;
+    const E = JSON.parse(atob(f.content.replace(/\s/g, "")));
+    rows = fromCSV((await decryptData(E, window.KABU_PASS)).csv);
+    dirty = false; table(); show("edmain"); msg(`${rows.length}銘柄を読み込みました。`, "ok");
+  }
+  async function save() {
+    const errs = check();
+    if (errs.length) return msg("直してから保存してください。\n" + errs.join("\n"), "ng");
+    if (!rows.length && !confirm("保有銘柄が0件です。このまま保存しますか？")) return;
+    $("edsave").disabled = true; msg("暗号化して保存しています…");
+    try {
+      const enc = await encrypt({ csv: toCSV(rows) }, window.KABU_PASS);
+      const res = await gh(`contents/${FILE}`, { method: "PUT", body: JSON.stringify({
+        message: "保有銘柄の更新", content: btoa(JSON.stringify(enc)), ...(sha ? { sha } : {}) }) });
+      sha = res.content.sha; dirty = false; table();
+      msg("保存しました。GitHub が株価などを取り直しています。数分後にページを再読み込みすると反映されます。\n進み具合は、GitHub の「Actions」タブで見られます。", "ok");
+    } catch (e) { msg("保存できませんでした。" + e.message, "ng"); }
+    finally { $("edsave").disabled = false; }
+  }
+
+  async function open() {
+    if (!window.KABU_PASS) return show("edoff");
+    const saved = JSON.parse(localStorage.getItem(GH_KEY) || "null");
+    $("ghrepo").value = saved?.repo || guessRepo();
+    if (!saved) { show("edconn"); return msg("最初に、GitHub との接続を設定してください。"); }
+    try {
+      repo = saved.repo; token = token || (await decryptData(saved.tok, window.KABU_PASS)).t;
+      if (rows.length && dirty) return show("edmain");
+      await load();
+    } catch (e) { show("edconn", "edmain"); $("edmain").style.display = rows.length ? "" : "none"; msg(e.message, "ng"); }
+  }
+
+  function init() {
+    document.querySelector('.tabs [data-tab="edit"]').addEventListener("click", open);
+    $("ghsave").onclick = async () => {
+      const r = $("ghrepo").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/\/$/, ""), t = $("ghtok").value.trim();
+      if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return msg("リポジトリは「アカウント名/リポジトリ名」の形で入れてください。", "ng");
+      if (!t) return msg("アクセストークンを入れてください。", "ng");
+      repo = r; token = t;
+      try {
+        const info = await gh("");
+        if (!info) throw new Error("リポジトリが見つかりません。名前と、トークンの対象のリポジトリを確かめてください。");
+        localStorage.setItem(GH_KEY, JSON.stringify({ repo: r, tok: await encrypt({ t }, window.KABU_PASS) }));
+        $("ghtok").value = ""; msg("接続しました。", "ok"); await load();
+      } catch (e) { token = null; msg(e.message, "ng"); }
+    };
+    $("ghclear").onclick = () => { localStorage.removeItem(GH_KEY); token = null; rows = []; $("ghtok").value = ""; show("edconn"); msg("この端末の接続を消しました。", "ok"); };
+    $("edfromcsv").onclick = () => {
+      try { rows = fromCSV($("edpaste").value); dirty = true; table(); show("edmain"); msg(`${rows.length}銘柄を取り込みました。内容を確かめて「保存して反映する」を押してください。`, "ok"); }
+      catch (e) { msg(e.message, "ng"); }
+    };
+    $("edfromview").onclick = () => {
+      rows = (window.KABU_DATA?.stocks || []).map(s => ({
+        "コード": s.code, "銘柄名": s.name, "セクター": s.sector, "株数": String(s.shares ?? ""), "NISA株数": String(s.nisaShares ?? 0),
+        "取得単価": String(s.cost ?? ""), "優待": s.yutai?.has || "", "優待内容": s.yutai?.name || "",
+        "支払日上書き": (s.dividends?.schedule || []).filter(e => !e.payEstimated).map(e => `${e.recordMonth}:${e.payMonth}${e.payDay ? "/" + e.payDay : ""}`).join(";"),
+        "IRリンク": s.links?.ir || "" }));
+      dirty = true; table(); show("edmain"); msg(`${rows.length}銘柄を作りました。支払日上書きは、日付まで入れていた分だけが入ります。確かめてから保存してください。`, "ok");
+    };
+    $("edadd").onclick = () => { rows.push(Object.fromEntries(HEAD.map(h => [h, h === "NISA株数" ? "0" : ""]))); dirty = true; table();
+      $("edtbl").tBodies[0].lastElementChild.querySelector("input").focus(); };
+    $("edreload").onclick = async () => { if (dirty && !confirm("直した内容を取り消して、GitHub から読み直しますか？")) return; try { await load(); } catch (e) { msg(e.message, "ng"); } };
+    $("edsave").onclick = save;
+    window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+  }
+  return { init, parseCSV, toCSV, fromCSV, encrypt };
+})();
+
 boot();
+ED.init();
 </script>
 </body>
 </html>

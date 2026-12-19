@@ -3,8 +3,10 @@
 使い方（WSL）:
     ~/venvs/kabu/bin/python fetch.py
 
-入力 : holdings.csv（同じフォルダ）
-       環境変数 HOLDINGS_CSV があれば、そちらを優先する（GitHub の Secrets から渡す）
+入力 : 次の順に、最初に見つかったものを使う
+       1. holdings.enc.json（保有銘柄を合言葉で暗号化したファイル。ページの「銘柄の編集」が保存する）
+       2. 環境変数 HOLDINGS_CSV（GitHub の Secrets から渡す。以前の方式）
+       3. holdings.csv（同じフォルダ）
 出力 : data.js（暗号化なし。手元で使う）
        環境変数 DATA_PASSPHRASE があれば、代わりに data.enc.js（暗号化あり。公開ページ用）
 
@@ -29,6 +31,7 @@ import yfinance as yf
 
 HERE = Path(__file__).resolve().parent
 HOLDINGS = HERE / "holdings.csv"
+HOLDINGS_ENC = HERE / "holdings.enc.json"  # 中身は encrypt({"csv": holdings.csv と同じ形の文字列})
 OUT = HERE / "data.js"
 OUT_ENC = HERE / "data.enc.js"
 PREFIX = "window.STOCK_DATA = "
@@ -46,10 +49,20 @@ def num(v):
     return None if math.isnan(f) else f
 
 
-def read_holdings():
-    rows = []
+def holdings_text(passphrase: str | None) -> tuple[str, str]:
+    """保有銘柄の CSV の文字列と、その出どころを返す。"""
+    if HOLDINGS_ENC.exists():
+        if not passphrase:
+            raise SystemExit("エラー: holdings.enc.json を読むには、環境変数 DATA_PASSPHRASE（合言葉）が必要です。")
+        return decrypt(json.loads(HOLDINGS_ENC.read_text(encoding="utf-8")), passphrase)["csv"], HOLDINGS_ENC.name
     env = os.environ.get("HOLDINGS_CSV")
-    text = env if env else HOLDINGS.read_text(encoding="utf-8-sig")
+    if env:
+        return env, "Secrets の HOLDINGS_CSV"
+    return HOLDINGS.read_text(encoding="utf-8-sig"), HOLDINGS.name
+
+
+def read_holdings(text: str):
+    rows = []
     with io.StringIO(text.lstrip("\ufeff")) as f:
         for r in csv.DictReader(f):
             code = (r.get("コード") or "").strip()
@@ -301,13 +314,17 @@ def add_edinet_and_jquants(stocks: list[dict], today: dt.date):
 def main():
     today = dt.datetime.now(JST).date()
     passphrase = os.environ.get("DATA_PASSPHRASE") or None
-    if os.environ.get("GITHUB_ACTIONS") == "true" and (not passphrase or not os.environ.get("HOLDINGS_CSV")):
-        # 公開ページに暗号化なしのデータを出さないため、GitHub 上では Secrets がないと止める
-        print("エラー: Secrets の DATA_PASSPHRASE と HOLDINGS_CSV を登録してください。", file=sys.stderr)
+    if os.environ.get("GITHUB_ACTIONS") == "true" and (
+            not passphrase or not (HOLDINGS_ENC.exists() or os.environ.get("HOLDINGS_CSV"))):
+        # 公開ページに暗号化なしのデータを出さないため、GitHub 上では合言葉と保有銘柄がないと止める
+        print("エラー: Secrets の DATA_PASSPHRASE と、保有銘柄（holdings.enc.json か Secrets の HOLDINGS_CSV）が必要です。",
+              file=sys.stderr)
         return 2
+    text, origin = holdings_text(passphrase)
+    print(f"保有銘柄の読み込み元: {origin}")
     prev = load_previous(passphrase)
     stocks = []
-    for h in read_holdings():
+    for h in read_holdings(text):
         print(f"取得中: {h['code']} {h['name']}", flush=True)
         s = merge_previous(fetch_one(h, today), prev.get(h["code"]))
         for e in s["errors"]:
