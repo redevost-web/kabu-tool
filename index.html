@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>保有株管理（試作）</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script src="data.js"></script>
+<script src="data.enc.js"></script>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #fff; --line: #e3e6ea; --text: #1f2328; --sub: #667080; --head: #fafbfc;
+    --plus: #d1242f; --minus: #0969da; --accent: #1f6feb; --div: #fff8e6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+         background: var(--bg); color: var(--text); font-size: 13px; }
+  header { background: var(--card); border-bottom: 1px solid var(--line); padding: 10px 20px; position: sticky; top: 0; z-index: 20; }
+  header h1 { font-size: 17px; margin: 0 0 2px; }
+  header .upd { color: var(--sub); font-size: 12px; }
+  main { max-width: 1600px; margin: 0 auto; padding: 14px 20px 40px; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-bottom: 14px; }
+  .kpi { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .kpi .l { color: var(--sub); font-size: 12px; }
+  .kpi .v { font-size: 19px; font-weight: 600; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .kpi .s { font-size: 12px; margin-top: 2px; font-variant-numeric: tabular-nums; color: var(--sub); }
+  .tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 12px; }
+  .tabs button { background: none; border: none; padding: 8px 16px; font-size: 14px; cursor: pointer; color: var(--sub); border-bottom: 2px solid transparent; }
+  .tabs button.on { color: var(--text); border-bottom-color: var(--accent); font-weight: 600; }
+  .panel { display: none; } .panel.on { display: block; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 12px; }
+  .card h2 { font-size: 15px; margin: 0 0 10px; }
+  .note { color: var(--sub); font-size: 12px; margin-top: 8px; line-height: 1.6; }
+  .plus { color: var(--plus); } .minus { color: var(--minus); }
+  a { color: var(--accent); }
+
+  /* 保有一覧（シート3と同じ並び） */
+  .tblwrap { overflow: auto; max-height: calc(100vh - 260px); border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
+  table.hold { border-collapse: separate; border-spacing: 0; font-variant-numeric: tabular-nums; width: max-content; min-width: 100%; }
+  .hold th, .hold td { padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; text-align: right; background: var(--card); }
+  .hold thead th { position: sticky; top: 0; z-index: 3; background: var(--head); color: var(--sub); font-size: 12px; font-weight: 500; cursor: pointer; user-select: none; }
+  .hold thead tr.grp th { top: 0; cursor: default; text-align: center; font-size: 11px; border-bottom: 1px solid var(--line); }
+  .hold thead tr.cols th { top: 26px; }
+  .hold thead th.sorted { color: var(--text); font-weight: 700; }
+  .hold .stk1 { position: sticky; left: 0; z-index: 2; }
+  .hold .stk2 { position: sticky; left: 78px; z-index: 2; box-shadow: 1px 0 0 var(--line); }
+  .hold thead .stk1, .hold thead .stk2 { z-index: 4; }
+  .hold th.l, .hold td.l { text-align: left; }
+  .hold td.m { background: var(--div); min-width: 44px; }
+  .hold td.m:empty { background: var(--card); }
+  .hold tbody tr { cursor: pointer; } .hold tbody tr:hover td { background: #f3f6fb; }
+  .hold tfoot td { font-weight: 600; background: var(--head); position: sticky; bottom: 0; z-index: 1; }
+  .hold tfoot tr:first-child td { border-top: 2px solid var(--line); }
+  .hold tfoot td.stk1, .hold tfoot td.stk2 { z-index: 3; }
+  .sec { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; width: 66px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+  .name { font-weight: 600; } .code { color: var(--sub); font-size: 11px; }
+  .nisa { display: inline-block; font-size: 10px; color: #1a7f37; border: 1px solid #b7e1c1; border-radius: 3px; padding: 0 3px; margin-left: 3px; }
+  .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--sub); }
+  .tag.yes { border-color: #f0b429; color: #8a5a00; background: #fff8e6; }
+  .err { color: #b35900; font-size: 11px; }
+  .tools { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; flex-wrap: wrap; font-size: 12px; color: var(--sub); }
+  .tools select { font-size: 12px; padding: 3px 6px; }
+
+  /* 配当カレンダー */
+  .cal { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 10px; }
+  .mon { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; min-height: 100px; }
+  .mon.now { box-shadow: 0 0 0 2px var(--accent) inset; }
+  .mon h3 { font-size: 14px; margin: 0 0 6px; display: flex; justify-content: space-between; }
+  .mon h3 span { font-weight: 500; color: var(--plus); font-size: 13px; }
+  .mon .row { font-size: 12px; display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; }
+  .k { font-size: 11px; padding: 0 5px; border-radius: 3px; margin-right: 4px; }
+  .k.rec { background: #eef4ff; color: var(--accent); } .k.pay { background: #fff0f0; color: var(--plus); }
+
+  /* 銘柄詳細（ポップアップ） */
+  #detail { position: fixed; inset: 0; z-index: 50; background: rgba(20, 24, 31, .45); display: none; align-items: flex-start; justify-content: center; padding: 3vh 16px; overflow-y: auto; }
+  #detail.open { display: flex; }
+  .modal { background: var(--bg); border-radius: 12px; width: min(1100px, 100%); padding: 16px 18px 6px; box-shadow: 0 12px 40px rgba(0,0,0,.25); position: relative; }
+  .close { position: sticky; top: 0; float: right; z-index: 2; border: 1px solid var(--line); background: var(--card); border-radius: 50%; width: 34px; height: 34px; font-size: 18px; line-height: 1; cursor: pointer; color: var(--sub); }
+  .close:hover { color: var(--text); }
+  body.noscroll { overflow: hidden; }
+  @media (max-width: 860px) { #detail { padding: 0; } .modal { border-radius: 0; min-height: 100%; padding: 12px 10px; } }
+  .dtitle { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; padding-right: 44px; }
+  .dtitle h2 { font-size: 20px; margin: 0; }
+  .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px 16px; }
+  .facts .l { color: var(--sub); font-size: 12px; } .facts .v { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } main { padding: 10px; } }
+  .chartbox { position: relative; height: 280px; }
+  table.plain { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  .plain th, .plain td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  .plain th { color: var(--sub); font-size: 12px; font-weight: 500; background: var(--head); }
+  .plain .l { text-align: left; }
+
+  /* 合言葉の画面 */
+  #lock { max-width: 360px; margin: 80px auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
+  #lock h2 { font-size: 16px; margin: 0 0 12px; }
+  #lock input[type=password] { width: 100%; font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
+  #lock button { margin-top: 12px; width: 100%; padding: 9px; font-size: 15px; border: none; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+  #lock label { display: block; margin-top: 10px; font-size: 13px; color: var(--sub); }
+  #lockmsg { color: var(--plus); font-size: 13px; margin-top: 8px; min-height: 1em; }
+  #forget { float: right; font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; color: var(--sub); display: none; }
+</style>
+</head>
+<body>
+<header>
+  <button id="forget" title="この端末に記憶した合言葉を消して、ロックします">ロックする</button>
+  <h1>保有株管理（試作）</h1>
+  <div class="upd" id="upd"></div>
+</header>
+<form id="lock" style="display:none">
+  <h2>合言葉を入力してください</h2>
+  <input type="password" id="pass" autocomplete="current-password" required>
+  <label><input type="checkbox" id="remember"> この端末で合言葉を記憶する</label>
+  <button type="submit">開く</button>
+  <div id="lockmsg"></div>
+</form>
+<main>
+  <div id="home">
+    <div class="kpis" id="kpis"></div>
+    <div class="tabs">
+      <button data-tab="list" class="on">保有一覧</button>
+      <button data-tab="cal">配当カレンダー</button>
+    </div>
+    <section class="panel on" id="p-list">
+      <div class="tools">
+        <label>並び順 <select id="order"></select></label>
+        <span>見出しをクリックしても並べ替えられます。行をクリックすると、銘柄の詳細をポップアップで表示します。</span>
+      </div>
+      <div class="tblwrap"><table class="hold" id="tbl"></table></div>
+      <div class="note">
+        4月〜3月の列は、権利確定月ごとの1株配当です（直近の実績）。年間（1株）はその合計です。今期予想は、J-Quants（決算短信）の会社予想です。J-Quants に新しい期の予想がまだ無い間は、Yahoo Finance の値を出します。「※」が付いた予想は、取得元の値が誤っている可能性があります。<br>
+        税引後は、NISA株数分は非課税、それ以外は20.315%を引いて計算しています。利回りは、取得金額に対する割合です。前月比は、30日前の時点で最後の終値との比較です。PERは実績の利益で計算した値です。<br>
+        支払日は、日付が分からない銘柄は「権利確定月＋3か月」の月を目安として表示します。正しい日付は holdings.csv の「支払日上書き」で入れられます。
+      </div>
+    </section>
+    <section class="panel" id="p-cal">
+      <div class="card">
+        <h2>月別の権利確定と支払予定</h2>
+        <div class="cal" id="cal"></div>
+        <div class="note">支払月は「権利確定月＋3か月」の目安です（holdings.csv の「支払日上書き」で直せます）。金額は、直近の1回あたり配当 × 株数で、税引前です。</div>
+      </div>
+    </section>
+  </div>
+
+  <div id="detail"><div class="modal" role="dialog" aria-modal="true">
+    <button class="close" id="dclose" title="閉じる（Esc）">×</button>
+    <div class="dtitle"><h2 id="dname"></h2><span id="dsub"></span><span id="dlinks"></span></div>
+    <div class="card"><div class="facts" id="facts"></div></div>
+    <div class="card"><h2>月別の1株配当（権利確定月）</h2><div style="overflow-x:auto"><table class="plain" id="dmon"></table></div></div>
+    <div class="grid2">
+      <div class="card"><h2>1株配当の推移（決算年度ごと）</h2><div class="chartbox"><canvas id="cDiv"></canvas></div><div class="note" id="divnote"></div></div>
+      <div class="card"><h2>業績の推移（億円）</h2><div class="chartbox"><canvas id="cFin"></canvas></div><div class="note" id="finnote"></div></div>
+    </div>
+    <div class="card"><h2>配当の履歴（直近）</h2><div style="overflow-x:auto"><table class="plain" id="divtbl"></table></div></div>
+  </div></div>
+</main>
+
+<script>
+// ---- 暗号化データの復号（合言葉 → PBKDF2 → AES-GCM。fetch.py の encrypt と同じ手順） ----
+const PASS_KEY = "kabu-tool-pass";
+async function decryptData(E, pass) {
+  const b = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({ name: "PBKDF2", salt: b(E.salt), iterations: E.iter, hash: "SHA-256" },
+    base, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
+  const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: b(E.iv) }, key, b(E.ct));
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+function boot() {
+  if (window.STOCK_DATA) return render(window.STOCK_DATA);
+  const E = window.STOCK_DATA_ENC;
+  if (!E) return render({ stocks: [], updatedAt: "" });
+  const main = document.querySelector("main"), lock = document.getElementById("lock"), msg = document.getElementById("lockmsg");
+  const forget = document.getElementById("forget");
+  main.style.display = "none";
+  forget.onclick = () => { localStorage.removeItem(PASS_KEY); location.reload(); };
+  const open = async (pass, remember) => {
+    try {
+      const data = await decryptData(E, pass);
+      if (remember) localStorage.setItem(PASS_KEY, pass);
+      lock.style.display = "none"; main.style.display = ""; forget.style.display = "block";
+      render(data);
+    } catch (e) {
+      localStorage.removeItem(PASS_KEY);
+      lock.style.display = ""; msg.textContent = "合言葉が違います。";
+    }
+  };
+  lock.onsubmit = ev => { ev.preventDefault(); msg.textContent = "確認中…"; open(document.getElementById("pass").value, document.getElementById("remember").checked); };
+  const saved = localStorage.getItem(PASS_KEY);
+  if (saved) open(saved, false); else lock.style.display = "";
+}
+
+// ---- 表示 ----
+const TAX = 0.20315;                       // 配当にかかる税率（所得税・復興特別所得税・住民税）
+const MONTHS = [4, 5, 6, 7, 8, 9, 10, 11, 12, 1, 2, 3];
+const fmt = (v, d = 0) => v == null || isNaN(v) ? "" : v.toLocaleString("ja-JP", { minimumFractionDigits: d, maximumFractionDigits: d });
+const dash = (v, d = 0) => v == null || isNaN(v) ? "—" : fmt(v, d);
+const sign = v => v == null || isNaN(v) ? "" : (v > 0 ? "plus" : v < 0 ? "minus" : "");
+const pm = (v, d = 0) => v == null || isNaN(v) ? "—" : (v > 0 ? "+" : "") + fmt(v, d);
+const pct = (v, d = 2, s = true) => v == null || isNaN(v) ? "—" : (s && v > 0 ? "+" : "") + fmt(v * 100, d) + "%";
+const SEC_COLORS = ["#e8f0fe", "#fde8e8", "#e6f4ea", "#fef3e0", "#f3e8fd", "#e0f4f7", "#fce8f3", "#eef0d8", "#ececec"];
+const secColor = (() => { const m = {}; let i = 0; return s => m[s] || (m[s] = SEC_COLORS[i++ % SEC_COLORS.length]); })();
+const sumBy = (arr, f) => arr.reduce((a, x) => a + (f(x) || 0), 0);
+// 予想が実績より大きく少ないとき（Yahoo の予想に半期分しか入っていない例がある。例：JT）
+const suspicious = s => s.forecastFromYahoo && s.forecastPS != null && s.annualPS != null && s.forecastPS < s.annualPS * 0.75;
+
+function render(D) {
+  const S = D.stocks;
+  S.forEach(s => {
+    const dv = s.dividends || {};
+    s.monthDiv = {};
+    (dv.schedule || []).forEach(e => { s.monthDiv[e.recordMonth] = e.perShare; });
+    s.nisaShares = Math.min(s.nisaShares || 0, s.shares);
+    s.annualPS = (dv.schedule || []).length ? sumBy(dv.schedule, e => e.perShare) : null;
+    s.forecastPS = dv.forecastAnnual;
+    s.forecastFromYahoo = !dv.forecastSource || dv.forecastSource.startsWith("Yahoo");
+    s.annualGross = s.annualPS != null ? s.annualPS * s.shares : null;
+    s.annualNet = s.annualPS != null ? s.annualPS * (s.nisaShares + (s.shares - s.nisaShares) * (1 - TAX)) : null;
+    s.costTotal = s.cost * s.shares;
+    s.netYield = s.annualNet != null && s.costTotal ? s.annualNet / s.costTotal : null;
+    s.value = s.price != null ? s.price * s.shares : null;
+    s.pl = s.value != null ? s.value - s.costTotal : null;
+    s.plRate = s.pl != null && s.costTotal ? s.pl / s.costTotal : null;
+    s.dayChg = s.price != null && s.prevClose != null ? s.price - s.prevClose : null;
+    s.dayRate = s.dayChg != null && s.prevClose ? s.dayChg / s.prevClose : null;
+    s.monRate = s.price != null && s.monthAgoClose ? (s.price - s.monthAgoClose) / s.monthAgoClose : null;
+    // 支払日：4月始まりの順に並べる。並べ替え用に、最初の支払月（4月=1 … 3月=12）を持つ
+    s.pays = (dv.schedule || []).map(e => ({ m: e.payMonth, d: e.payDay, est: e.payEstimated }))
+      .sort((a, b) => MONTHS.indexOf(a.m) - MONTHS.indexOf(b.m));
+    s.payKey = s.pays.length ? MONTHS.indexOf(s.pays[0].m) * 100 + (s.pays[0].d || 0) : null;
+  });
+  const T = {
+    cost: sumBy(S, s => s.costTotal), value: sumBy(S, s => s.value), day: sumBy(S, s => s.dayChg != null ? s.dayChg * s.shares : 0),
+    gross: sumBy(S, s => s.annualGross), net: sumBy(S, s => s.annualNet),
+  };
+  T.pl = T.value - T.cost;
+  S.forEach(s => { s.weight = T.cost ? s.costTotal / T.cost : null; });
+
+  document.getElementById("upd").textContent = "データ更新：" + (D.updatedAt || "未取得") + "　（取得元：" + (D.source || "—") + "）";
+
+  // KPI（シート3の合計行に、評価額と損益を足したもの）
+  document.getElementById("kpis").innerHTML = [
+    ["取得金額の合計", fmt(T.cost) + " 円", S.length + " 銘柄"],
+    ["評価額の合計", fmt(T.value) + " 円", `前日比 <span class="${sign(T.day)}">${pm(T.day)} 円</span>`],
+    ["評価損益", `<span class="${sign(T.pl)}">${pm(T.pl)} 円</span>`, `<span class="${sign(T.pl)}">${pct(T.cost ? T.pl / T.cost : null)}</span>`],
+    ["年間配当（税引前）", fmt(T.gross) + " 円", "利回り " + pct(T.cost ? T.gross / T.cost : null, 2, false)],
+    ["年間配当（税引後）", fmt(T.net) + " 円", "利回り " + pct(T.cost ? T.net / T.cost : null, 2, false)],
+    ["月換算（税引後）", fmt(T.net / 12) + " 円", "年間配当（税引後）÷ 12"],
+  ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  // 列の定義（シート3の並び＋SBIアプリの列）
+  const C = [
+    { k: "sector", h: "セクター", g: "銘柄", cls: "l stk1", v: s => s.sector, out: s => `<span class="sec" style="background:${secColor(s.sector)}">${s.sector}</span>`, tot: () => "合計" },
+    { k: "name", h: "銘柄", g: "銘柄", cls: "l stk2", v: s => s.name,
+      out: s => `<div class="name">${s.name}</div><div class="code">${s.code}${s.errors && s.errors.length ? ' <span class="err">取得エラーあり</span>' : ""}</div>`, tot: () => "" },
+    { k: "shares", h: "株数", g: "保有", v: s => s.shares, out: s => fmt(s.shares) + (s.nisaShares ? `<span class="nisa" title="NISA ${fmt(s.nisaShares)}株">${s.nisaShares === s.shares ? "NISA" : "NISA " + fmt(s.nisaShares)}</span>` : "") },
+    { k: "cost", h: "取得単価", g: "保有", v: s => s.cost, out: s => fmt(s.cost, s.cost % 1 ? 1 : 0) },
+    { k: "price", h: "現在値", g: "株価", v: s => s.price, out: s => dash(s.price, 1) },
+    { k: "dayRate", h: "前日比", g: "株価", v: s => s.dayRate, out: s => `<span class="${sign(s.dayChg)}">${pm(s.dayChg, 1)}<br><small>${pct(s.dayRate)}</small></span>`, tot: () => `<span class="${sign(T.day)}">${pm(T.day)}</span>` },
+    { k: "monRate", h: "前月比", g: "株価", v: s => s.monRate, out: s => `<span class="${sign(s.monRate)}">${pct(s.monRate)}</span>` },
+    { k: "per", h: "PER", g: "株価", v: s => s.per, out: s => s.per != null ? fmt(s.per, 1) + "倍" : "—" },
+    { k: "pbr", h: "PBR", g: "株価", v: s => s.pbr, out: s => s.pbr != null ? fmt(s.pbr, 2) + "倍" : "—" },
+    { k: "value", h: "評価額", g: "評価", v: s => s.value, out: s => dash(s.value), tot: () => fmt(T.value) },
+    { k: "pl", h: "評価損益", g: "評価", v: s => s.pl, out: s => `<span class="${sign(s.pl)}">${pm(s.pl)}</span>`, tot: () => `<span class="${sign(T.pl)}">${pm(T.pl)}</span>` },
+    { k: "plRate", h: "損益率", g: "評価", v: s => s.plRate, out: s => `<span class="${sign(s.pl)}">${pct(s.plRate)}</span>`, tot: () => `<span class="${sign(T.pl)}">${pct(T.cost ? T.pl / T.cost : null)}</span>` },
+    ...MONTHS.map(m => ({ k: "m" + m, h: m + "月", g: "1株配当（権利確定月）", cls: "m", v: s => s.monthDiv[m] || 0,
+      out: s => s.monthDiv[m] != null ? fmt(s.monthDiv[m], s.monthDiv[m] % 1 ? 2 : 0) : "",
+      tot: () => { const v = sumBy(S, s => (s.monthDiv[m] || 0) * s.shares); return v ? `<small>${fmt(v)}</small>` : ""; } })),
+    { k: "payKey", h: "支払日", g: "配当", cls: "l", v: s => s.payKey, out: s => payText(s) },
+    { k: "annualPS", h: "年間（1株）", g: "配当", v: s => s.annualPS, out: s => dash(s.annualPS, s.annualPS % 1 ? 2 : 0) },
+    { k: "forecastPS", h: "今期予想", g: "配当", v: s => s.forecastPS,
+      out: s => s.forecastPS == null ? "—" : `<span class="${s.annualPS != null && s.forecastPS > s.annualPS ? "plus" : s.annualPS != null && s.forecastPS < s.annualPS ? "minus" : ""}">${fmt(s.forecastPS, s.forecastPS % 1 ? 2 : 0)}</span>`
+        + (suspicious(s) ? ' <span class="err" title="予想が直近実績の4分の3を下回っています。取得元（Yahoo）の予想に、半期分しか入っていない可能性があります。">※</span>' : "") },
+    { k: "annualGross", h: "年間受取", g: "配当", v: s => s.annualGross, out: s => dash(s.annualGross), tot: () => fmt(T.gross) },
+    { k: "annualNet", h: "税引後", g: "配当", v: s => s.annualNet, out: s => dash(s.annualNet), tot: () => fmt(T.net) },
+    { k: "netYield", h: "税引後利回り", g: "配当", v: s => s.netYield, out: s => pct(s.netYield, 2, false), tot: () => pct(T.cost ? T.net / T.cost : null, 2, false) },
+    { k: "costTotal", h: "取得金額", g: "元本", v: s => s.costTotal, out: s => fmt(s.costTotal), tot: () => fmt(T.cost) },
+    { k: "weight", h: "元本割合", g: "元本", v: s => s.weight, out: s => pct(s.weight, 2, false), tot: () => "100.00%" },
+    { k: "yutai", h: "優待", g: "その他", cls: "l", v: s => (s.yutai || {}).has || "", out: s => yutaiTag(s) },
+  ];
+  const ORDERS = [["sector", "セクター順"], ["weight", "元本割合の大きい順"], ["netYield", "税引後利回りの高い順"], ["plRate", "損益率の高い順"], ["dayRate", "前日比の高い順"], ["code", "証券コード順"]];
+  let sortKey = localStorage.getItem("kabu-sort") || "sector", sortDesc = localStorage.getItem("kabu-desc") === "1";
+  const orderSel = document.getElementById("order");
+  orderSel.innerHTML = ORDERS.map(([k, l]) => `<option value="${k}">${l}</option>`).join("");
+
+  function drawTable() {
+    const col = C.find(c => c.k === sortKey);
+    const get = sortKey === "code" ? (s => s.code) : col ? col.v : (s => s.sector);
+    const rows = [...S].sort((a, b) => {
+      let x = get(a), y = get(b);
+      if (x == null) return 1; if (y == null) return -1;
+      const r = typeof x === "string" ? x.localeCompare(y, "ja") : x - y;
+      return (sortDesc ? -r : r) || a.code.localeCompare(b.code);
+    });
+    // 見出し（2段：区分 / 列名）
+    const groups = [];
+    C.forEach(c => { const last = groups[groups.length - 1]; if (last && last.g === c.g) last.n++; else groups.push({ g: c.g, n: 1 }); });
+    const grpRow = `<tr class="grp">${groups.map((g, i) => i === 0 ? `<th class="stk1" colspan="1"></th><th class="stk2" colspan="1"></th>` : `<th colspan="${g.n}">${g.g}</th>`).join("")}</tr>`;
+    const colRow = `<tr class="cols">${C.map(c => `<th class="${c.cls || ""} ${c.k === sortKey ? "sorted" : ""}" data-k="${c.k}">${c.h}${c.k === sortKey ? (sortDesc ? " ▼" : " ▲") : ""}</th>`).join("")}</tr>`;
+    const body = rows.map(s => `<tr data-code="${s.code}">${C.map(c => `<td class="${c.cls || ""}">${c.out(s)}</td>`).join("")}</tr>`).join("");
+    const foot = `<tr>${C.map(c => `<td class="${c.cls || ""}">${c.tot ? c.tot() : ""}</td>`).join("")}</tr>`;
+    document.getElementById("tbl").innerHTML = `<thead>${grpRow}${colRow}</thead><tbody>${body || `<tr><td class="l" colspan="${C.length}">データがありません。fetch.py を実行してください。</td></tr>`}</tbody><tfoot>${S.length ? foot : ""}</tfoot>`;
+    document.querySelectorAll("#tbl thead tr.cols th").forEach(th => th.onclick = () => {
+      const k = th.dataset.k;
+      if (k === sortKey) sortDesc = !sortDesc; else { sortKey = k; sortDesc = !["sector", "name"].includes(k); }
+      saveSort(); drawTable();
+    });
+    document.querySelectorAll("#tbl tbody tr[data-code]").forEach(tr => tr.onclick = () => { location.hash = "#/stock/" + tr.dataset.code; });
+    orderSel.value = ORDERS.some(o => o[0] === sortKey) ? sortKey : "";
+  }
+  function saveSort() { localStorage.setItem("kabu-sort", sortKey); localStorage.setItem("kabu-desc", sortDesc ? "1" : "0"); }
+  orderSel.onchange = () => { sortKey = orderSel.value; sortDesc = !["sector", "code"].includes(sortKey); saveSort(); drawTable(); };
+  drawTable();
+
+  // 支払日の表示：日付が分かる分は「6/24」、目安の分は「6月」に「目安」を付ける
+  function payText(s) {
+    if (!s.pays.length) return "—";
+    const parts = s.pays.map(p => p.d ? `${p.m}/${p.d}` : `${p.m}月`);
+    return parts.join("・") + (s.pays.some(p => p.est) ? ' <small style="color:var(--sub)">目安</small>' : "");
+  }
+  function yutaiTag(s) {
+    const y = s.yutai || {};
+    if (y.has === "あり") return `<span class="tag yes">あり</span> ${y.name || ""}`;
+    if (y.has === "なし") return `<span class="tag">なし</span>`;
+    return `<span class="tag">未入力</span>`;
+  }
+
+  // タブ
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "p-" + b.dataset.tab));
+  });
+
+  // 配当カレンダー
+  (function () {
+    const months = Array.from({ length: 12 }, () => ({ rec: [], pay: [], amt: 0 }));
+    S.forEach(s => (s.dividends && s.dividends.schedule || []).forEach(e => {
+      months[e.recordMonth - 1].rec.push(s);
+      const amt = e.perShare != null ? e.perShare * s.shares : null;
+      months[e.payMonth - 1].pay.push({ s, e, amt });
+      if (amt) months[e.payMonth - 1].amt += amt;
+    }));
+    const now = new Date().getMonth() + 1;
+    document.getElementById("cal").innerHTML = MONTHS.map(mo => {
+      const m = months[mo - 1];
+      return `<div class="mon ${mo === now ? "now" : ""}"><h3>${mo}月<span>${m.amt ? "受取 " + fmt(m.amt) + " 円" : ""}</span></h3>
+      ${m.rec.map(s => `<div class="row"><span><span class="k rec">権利</span>${s.name}</span></div>`).join("")}
+      ${m.pay.map(({ s, e, amt }) => `<div class="row"><span><span class="k pay">支払</span>${s.name}${e.payDay ? " " + e.payDay + "日" : ""}${e.payEstimated ? "（目安）" : ""}</span><span>${fmt(amt)}</span></div>`).join("")}
+      </div>`;
+    }).join("");
+  })();
+
+  // 銘柄詳細ページ
+  let cDiv, cFin;
+  function showDetail(code) {
+    const s = S.find(x => x.code === code);
+    if (!s) { location.hash = ""; return; }
+    const L = s.links || {}, dv = s.dividends || {};
+    document.getElementById("dname").textContent = s.name;
+    document.getElementById("dsub").innerHTML = `<span class="code">${s.code}</span> <span class="sec" style="background:${secColor(s.sector)}">${s.sector}</span>`;
+    document.getElementById("dlinks").innerHTML = [L.yahoo && `<a href="${L.yahoo}" target="_blank" rel="noopener">Yahoo!ファイナンス</a>`,
+      L.yutai && `<a href="${L.yutai}" target="_blank" rel="noopener">優待ページ</a>`, L.ir && `<a href="${L.ir}" target="_blank" rel="noopener">IR情報</a>`].filter(Boolean).join("　");
+    const payM = [...new Set((dv.schedule || []).map(e => e.payMonth + "月" + (e.payDay ? e.payDay + "日" : "") + (e.payEstimated ? "（目安）" : "")))].join("・");
+    document.getElementById("facts").innerHTML = [
+      ["現在値", dash(s.price, 1) + " 円"], ["前日比", `<span class="${sign(s.dayChg)}">${pm(s.dayChg, 1)}（${pct(s.dayRate)}）</span>`],
+      ["前月比", `<span class="${sign(s.monRate)}">${pct(s.monRate)}</span>`],
+      ["PER（実績）／PBR", (s.per != null ? fmt(s.per, 1) + "倍" : "—") + " ／ " + (s.pbr != null ? fmt(s.pbr, 2) + "倍" : "—")],
+      ["次の権利落ち日", s.nextExDate || "—"],
+      ["株数", fmt(s.shares) + " 株" + (s.nisaShares ? `（うちNISA ${fmt(s.nisaShares)}）` : "")], ["取得単価", fmt(s.cost, 1) + " 円"],
+      ["評価額", dash(s.value) + " 円"], ["評価損益", `<span class="${sign(s.pl)}">${pm(s.pl)} 円（${pct(s.plRate)}）</span>`],
+      ["年間配当（1株・実績）", dash(s.annualPS, 2) + " 円"], ["今期予想配当（1株）", dash(s.forecastPS, 2) + " 円" + (suspicious(s) ? ' <span class="err">※取得元の値が誤っている可能性</span>' : "")
+        + `<div class="code">${dv.forecastSource || ""}</div>`],
+      ["年間受取（税引前／税引後）", dash(s.annualGross) + " ／ " + dash(s.annualNet) + " 円"],
+      ["税引後利回り（取得）", pct(s.netYield, 2, false)], ["配当利回り（現在値・予想）", pct(s.forecastPS != null && s.price ? s.forecastPS / s.price : null, 2, false)],
+      ["支払月", payM || "—"], ["決算月", s.fiscalYearEndMonth ? s.fiscalYearEndMonth + "月" : "—"], ["優待", yutaiTag(s)],
+    ].map(([l, v]) => `<div><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")
+      + (s.errors && s.errors.length ? `<div style="grid-column:1/-1" class="err">取得エラー：${s.errors.join(" / ")}</div>` : "");
+    document.getElementById("dmon").innerHTML = `<thead><tr><th class="l"></th>${MONTHS.map(m => `<th>${m}月</th>`).join("")}<th>年間</th></tr></thead>
+      <tbody><tr><td class="l">1株配当</td>${MONTHS.map(m => `<td>${s.monthDiv[m] != null ? fmt(s.monthDiv[m], 2) : ""}</td>`).join("")}<td>${dash(s.annualPS, 2)}</td></tr>
+      <tr><td class="l">受取（税引前）</td>${MONTHS.map(m => `<td>${s.monthDiv[m] != null ? fmt(s.monthDiv[m] * s.shares) : ""}</td>`).join("")}<td>${dash(s.annualGross)}</td></tr></tbody>`;
+
+    const hist = (dv.history || []).slice(-10);
+    if (cDiv) cDiv.destroy();
+    if (window.Chart) cDiv = new Chart(document.getElementById("cDiv"), {
+      type: "bar",
+      data: { labels: hist.map(h => h.fy + "年" + (s.fiscalYearEndMonth ? s.fiscalYearEndMonth + "月期" : "")),
+              datasets: [{ label: "1株配当（円）", data: hist.map(h => h.amount), backgroundColor: hist.map(h => h.partial ? "#b6cdf5" : "#1f6feb") }] },
+      options: { maintainAspectRatio: false, plugins: { legend: { display: false },
+        tooltip: { callbacks: { label: c => fmt(c.raw, 2) + " 円" + (hist[c.dataIndex].partial ? "（年度途中）" : "") } } },
+        scales: { y: { beginAtZero: true } } }
+    });
+    document.getElementById("divnote").textContent = hist.length
+      ? "薄い色の棒は、年度の途中で全額がそろっていない年です。株式分割は調整済みの値です（Yahoo Financeの仕様）。"
+      : "配当の履歴を取得できませんでした。";
+
+    const fin = (s.financials || []).slice(-10), oku = v => v == null ? null : v / 1e8;
+    if (cFin) cFin.destroy();
+    if (window.Chart) cFin = new Chart(document.getElementById("cFin"), {
+      data: { labels: fin.map(f => f.fy), datasets: [
+        { type: "bar", label: "売上高", data: fin.map(f => oku(f.revenue)), backgroundColor: "#c9d6ea", yAxisID: "y" },
+        { type: "line", label: "営業利益", data: fin.map(f => oku(f.operatingIncome)), borderColor: "#d1242f", backgroundColor: "#d1242f", yAxisID: "y2", tension: .2 },
+        { type: "line", label: "純利益", data: fin.map(f => oku(f.netIncome)), borderColor: "#1a7f37", backgroundColor: "#1a7f37", yAxisID: "y2", tension: .2 } ] },
+      options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
+        plugins: { tooltip: { callbacks: { label: c => c.dataset.label + "：" + fmt(c.raw) + " 億円" } } },
+        scales: { y: { position: "left", beginAtZero: true, title: { display: true, text: "売上高" } },
+                  y2: { position: "right", beginAtZero: true, grid: { drawOnChartArea: false }, title: { display: true, text: "利益" } } } }
+    });
+    document.getElementById("finnote").textContent = fin.length
+      ? `取得元：${s.financialsSource || "—"}。${fin.length}年分を表示しています。` + ((s.financialsSource || "").startsWith("EDINET") ? "" : "10年分は EDINET 連携後に表示します。")
+      : "業績を取得できませんでした。";
+
+    const ev = (dv.events || []).slice(-8).reverse();
+    document.getElementById("divtbl").innerHTML = `<thead><tr><th class="l">権利落ち日</th><th>1株配当</th><th>保有株数での受取（税引前）</th></tr></thead>
+      <tbody>${ev.map(e => `<tr><td class="l">${e.date}</td><td>${fmt(e.amount, 2)}</td><td>${fmt(e.amount * s.shares)}</td></tr>`).join("") || '<tr><td class="l" colspan="3">データなし</td></tr>'}</tbody>`;
+  }
+
+  // 銘柄詳細のポップアップ（#/stock/コード で開く。×・Esc・外側のクリック・ブラウザの「戻る」で閉じる）
+  const detail = document.getElementById("detail");
+  let openedByClick = false;
+  function route() {
+    const m = location.hash.match(/^#\/stock\/(\w+)/);
+    detail.classList.toggle("open", !!m);
+    document.body.classList.toggle("noscroll", !!m);
+    if (m) { detail.scrollTop = 0; showDetail(m[1]); } else openedByClick = false;
+  }
+  function closeDetail() {
+    if (openedByClick) history.back();               // 一覧から開いたときは履歴を1つ戻す
+    else history.replaceState(null, "", location.pathname + location.search), route();
+  }
+  document.getElementById("dclose").onclick = closeDetail;
+  detail.addEventListener("click", e => { if (e.target === detail) closeDetail(); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && detail.classList.contains("open")) closeDetail(); });
+  document.getElementById("tbl").addEventListener("click", e => { if (e.target.closest("tbody tr[data-code]")) openedByClick = true; }, true);
+  window.addEventListener("hashchange", route);
+  route();
+}
+
+boot();
+</script>
+</body>
+</html>
