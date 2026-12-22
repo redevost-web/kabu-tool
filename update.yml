@@ -1,0 +1,99 @@
+# 株価・配当・業績を毎日取得して、暗号化したデータで公開ページを更新する
+name: 株価データの更新
+
+on:
+  schedule:
+    - cron: "30 7 * * 1-5"   # 平日 16:30（日本時間）。GitHub の都合で数十分遅れることがある
+  workflow_dispatch:          # 画面の「Run workflow」ボタンで手動でも動かせる
+  push:                       # ページの「銘柄の編集」で保存したときと、プログラムを上げ直したときに、すぐ動かす
+    paths:
+      - holdings.enc.json
+      - index.html
+      - "*.py"
+      - requirements.txt
+      - .github/workflows/update.yml
+
+permissions:
+  contents: write   # data.enc.js を保存するため
+  pages: write      # 公開ページを更新するため
+  id-token: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60   # EDINET の初回は過去10年分の一覧を調べるため長くかかる（数回に分けて進む）
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      # 起動のきっかけになった時点ではなく、今の最新を取り出す
+      # （前の実行が終わるのを待っている間に data.enc.js が更新されると、保存のときに衝突して失敗するため）
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: 部品を入れる
+        run: pip install -r requirements.txt
+
+      # EDINET・J-Quants の取得結果を、次回の実行に引き継ぐ（リポジトリには入れない）
+      - name: 前回の取得結果を戻す
+        uses: actions/cache/restore@v4
+        with:
+          path: cache
+          key: data-cache-${{ github.run_id }}
+          restore-keys: data-cache-
+
+      - name: データを取得して暗号化する
+        env:
+          HOLDINGS_CSV: ${{ secrets.HOLDINGS_CSV }}
+          DATA_PASSPHRASE: ${{ secrets.DATA_PASSPHRASE }}
+          EDINET_API_KEY: ${{ secrets.EDINET_API_KEY }}     # 未登録なら EDINET は飛ばす
+          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}   # 未登録なら J-Quants は飛ばす
+        run: python fetch.py
+
+      # 「銘柄の編集」でコードから銘柄名を入れるための一覧（30日ごとに作り直す）
+      - name: 銘柄一覧を取得して暗号化する
+        continue-on-error: true
+        env:
+          DATA_PASSPHRASE: ${{ secrets.DATA_PASSPHRASE }}
+          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
+        run: python master.py
+
+      - name: 取得結果を次回のために保存する
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: cache
+          key: data-cache-${{ github.run_id }}
+
+      - name: 暗号化したデータを保存する
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data.enc.js
+          if [ -f master.enc.json ]; then git add master.enc.json; fi
+          git diff --cached --quiet || git commit -m "データ更新 $(TZ=Asia/Tokyo date +'%Y-%m-%d %H:%M')"
+          # 動いている間に「銘柄の編集」で保存されていても、その変更の上に重ねて保存する
+          git pull --rebase
+          git push
+
+      - name: 公開するファイルだけを集める
+        run: |
+          mkdir _site
+          cp index.html data.enc.js _site/
+          if [ -f master.enc.json ]; then cp master.enc.json _site/; fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

@@ -61,7 +61,7 @@ def get(params: dict, key: str) -> dict:
     url = URL + ("?" + urllib.parse.urlencode(params) if params else "")
     for attempt in range(3):
         try:
-            with urllib.request.urlopen(urllib.request.Request(url, headers={"x-api-key": key}), timeout=60) as r:
+            with urllib.request.urlopen(urllib.request.Request(url, headers={"x-api-key": key, "User-Agent": "kabu-tool"}), timeout=60) as r:
                 return json.load(r)
         except urllib.error.HTTPError as e:
             if e.code == 429 and attempt < 2:
@@ -95,34 +95,51 @@ def is_fresh(passphrase: str, today: dt.date, decrypt) -> bool:
         return False
 
 
+def has_rows(passphrase: str, decrypt) -> bool:
+    """前回の一覧が、今の合言葉で開けて、中身もあるなら True。"""
+    try:
+        return bool(decrypt(json.loads(OUT.read_text(encoding="utf-8")), passphrase)["rows"])
+    except Exception:
+        return False
+
+
 def main() -> None:
     from fetch import decrypt, encrypt  # 暗号化の手順は fetch.py と同じものを使う
 
     key, passphrase = os.environ.get("JQUANTS_API_KEY"), os.environ.get("DATA_PASSPHRASE")
     if not key or not passphrase:
         print("銘柄一覧：JQUANTS_API_KEY か DATA_PASSPHRASE が無いので、飛ばします")
+        if passphrase and not has_rows(passphrase, decrypt):
+            OUT.write_text(json.dumps({**encrypt({"rows": [], "error": "Secrets に JQUANTS_API_KEY がありません。"}, passphrase), "made": "2000-01-01"}), encoding="utf-8")
         return
     today = dt.datetime.now(dt.timezone(dt.timedelta(hours=9))).date()
     if is_fresh(passphrase, today, decrypt):
         print("銘柄一覧：前回のものがまだ新しいので、そのまま使います")
         return
 
+    def save(data: dict, made: dt.date) -> None:
+        OUT.write_text(json.dumps({**encrypt(data, passphrase), "made": made.isoformat()}), encoding="utf-8")
+
     # 日付なしで取れなければ、無料プランで取れる約12週間前の日付を指定する
-    rows = []
+    rows, errors = [], []
     for date in (None, (today - dt.timedelta(days=86)).isoformat(), (today - dt.timedelta(days=93)).isoformat()):
         time.sleep(WAIT)
         try:
             rows = to_rows(fetch_all(key, date))
         except Exception as e:
+            errors.append(f"日付 {date or '指定なし'}：{e}")
             print(f"銘柄一覧：日付 {date or '指定なし'} では取得できませんでした（{e}）")
             continue
         print(f"銘柄一覧：日付 {date or '指定なし'} で {len(rows)} 件")
         if len(rows) >= MIN_ROWS:
             break
+        errors.append(f"日付 {date or '指定なし'}：{len(rows)} 件しか取れませんでした")
     if len(rows) < MIN_ROWS:
         print("銘柄一覧：件数が足りないので保存しません（前回のものがあれば、それを使い続けます）")
+        if not has_rows(passphrase, decrypt):  # 画面に理由を出すため、理由だけを入れたファイルを作る（次回また取りに行く）
+            save({"rows": [], "error": "\n".join(errors)}, dt.date(2000, 1, 1))
         return
-    OUT.write_text(json.dumps({**encrypt({"rows": rows}, passphrase), "made": today.isoformat()}), encoding="utf-8")
+    save({"rows": rows}, today)
     print(f"銘柄一覧：{len(rows)} 件を保存しました")
 
 
