@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>保有株管理（試作）</title>
+<title>保有株管理</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
 <script src="data.js"></script>
 <script src="data.enc.js"></script>
@@ -98,6 +98,18 @@
   #lock button { margin-top: 12px; width: 100%; padding: 9px; font-size: 15px; border: none; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
   #lock label { display: block; margin-top: 10px; font-size: 13px; color: var(--sub); }
   #lockmsg { color: var(--plus); font-size: 13px; margin-top: 8px; min-height: 1em; }
+  /* 保有割合（円グラフ） */
+  #secbox > summary { font-size: 15px; font-weight: 600; cursor: pointer; }
+  .pies { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; margin-top: 10px; }
+  .pie h3 { font-size: 13px; margin: 0 0 6px; text-align: center; min-height: 26px; display: flex; gap: 8px; align-items: center; justify-content: center; }
+  .pie .box { position: relative; height: 230px; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+  .seg button { border: none; background: #fff; font-size: 12px; padding: 4px 10px; cursor: pointer; color: var(--sub); }
+  .seg button.on { background: var(--accent); color: #fff; }
+  .leg { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; margin-top: 10px; font-size: 12px; }
+  .leg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
+  #sectbl-d { margin-top: 10px; } #sectbl-d > summary { font-size: 12px; color: var(--sub); cursor: pointer; }
+
   /* 銘柄の編集 */
   .ed-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
   table.ed { border-collapse: collapse; width: max-content; min-width: 100%; }
@@ -121,7 +133,7 @@
 <body>
 <header>
   <button id="forget" title="この端末に記憶した合言葉を消して、ロックします">ロックする</button>
-  <h1>保有株管理（試作）</h1>
+  <h1>保有株管理</h1>
   <div class="upd" id="upd"></div>
 </header>
 <form id="lock" style="display:none">
@@ -140,6 +152,17 @@
       <button data-tab="edit">銘柄の編集</button>
     </div>
     <section class="panel on" id="p-list">
+      <details class="card" id="secbox" open>
+        <summary>保有割合</summary>
+        <div style="margin-top:8px"><span class="seg" id="unitseg"><button type="button" data-u="sector">セクター別</button><button type="button" data-u="stock">銘柄別</button></span></div>
+        <div class="pies">
+          <div class="pie"><h3>評価額</h3><div class="box"><canvas id="pieValue" role="img" aria-label="評価額の割合"></canvas></div></div>
+          <div class="pie"><h3>取得金額</h3><div class="box"><canvas id="pieCost" role="img" aria-label="取得金額の割合"></canvas></div></div>
+          <div class="pie"><h3>年間配当 <span class="seg" id="divseg"><button type="button" data-d="gross">税引前</button><button type="button" data-d="net">税引後</button></span></h3><div class="box"><canvas id="pieDiv" role="img" aria-label="年間配当の割合"></canvas></div></div>
+        </div>
+        <div class="leg" id="secleg"></div>
+        <details id="sectbl-d"><summary id="sectbl-s"></summary><div style="overflow-x:auto"><table class="plain" id="sectbl"></table></div></details>
+      </details>
       <div class="tools">
         <label>並び順 <select id="order"></select></label>
         <span>見出しをクリックしても並べ替えられます。行をクリックすると、銘柄の詳細をポップアップで表示します。</span>
@@ -180,6 +203,7 @@
       </div>
       <div class="card" id="edmain" style="display:none">
         <h2>保有銘柄</h2>
+        <div class="note" id="edauto"></div>
         <div class="ed-wrap"><table class="ed" id="edtbl"></table></div>
         <div class="btns">
           <button id="edadd">行を追加</button>
@@ -258,6 +282,84 @@ const sumBy = (arr, f) => arr.reduce((a, x) => a + (f(x) || 0), 0);
 // 予想が実績より大きく少ないとき（Yahoo の予想に半期分しか入っていない例がある。例：JT）
 const suspicious = s => s.forecastFromYahoo && s.forecastPS != null && s.annualPS != null && s.forecastPS < s.annualPS * 0.75;
 
+// ---- 保有割合（円グラフ3つと表。セクター別と銘柄別を切り替える） ----
+const PIE_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"], PIE_REST = "#b4bac2";
+function drawSectors(S) {
+  const box = document.getElementById("secbox");
+  if (!S.length) { box.style.display = "none"; return; }
+  let unit = localStorage.getItem("kabu-pieunit") === "stock" ? "stock" : "sector";
+  const btns = document.querySelectorAll("#unitseg button");
+  const draw = () => { btns.forEach(b => { b.classList.toggle("on", b.dataset.u === unit); b.setAttribute("aria-pressed", b.dataset.u === unit); }); drawPies(S, unit); };
+  btns.forEach(b => b.onclick = () => { unit = b.dataset.u; localStorage.setItem("kabu-pieunit", unit); draw(); });
+  box.open = localStorage.getItem("kabu-secbox") !== "0";
+  box.addEventListener("toggle", () => localStorage.setItem("kabu-secbox", box.open ? "1" : "0"));
+  draw();
+}
+function drawPies(S, unit) {
+  const byStock = unit === "stock", word = byStock ? "銘柄" : "セクター";
+  const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  const KEYS = { value: s => s.value, cost: s => s.costTotal, gross: s => s.annualGross, net: s => s.annualNet };
+  const by = {}, tot = {};
+  S.forEach(s => { const o = by[byStock ? s.code : s.sector] ||= { name: byStock ? s.name : s.sector, value: 0, cost: 0, gross: 0, net: 0 }; for (const k in KEYS) o[k] += KEYS[k](s) || 0; });
+  const all = Object.values(by).sort((a, b) => b.value - a.value);
+  for (const k in KEYS) tot[k] = sumBy(all, o => o[k]);
+  const share = (o, k) => tot[k] ? o[k] / tot[k] : 0;
+
+  // 色は8色まで。どれか1つのグラフでも割合が大きいものから8つを選び、残りは「その他」にまとめる。
+  // 同じセクター（銘柄）は、3つのグラフで同じ色・同じ順番にする。
+  const peak = o => Math.max(share(o, "value"), share(o, "cost"), share(o, "gross"));
+  const top = new Set([...all].sort((a, b) => peak(b) - peak(a)).slice(0, PIE_COLORS.length));
+  const parts = all.filter(o => top.has(o)).map((o, i) => ({ ...o, color: PIE_COLORS[i] }));
+  const rest = all.filter(o => !top.has(o));
+  if (rest.length) {
+    const r = { name: rest.length === 1 ? rest[0].name : `その他（${rest.length}${word}）`, color: PIE_REST };
+    for (const k in KEYS) r[k] = sumBy(rest, o => o[k]);
+    parts.push(r);
+  }
+  document.getElementById("sectbl-s").textContent = `全${word}の金額と割合を表で見る`;
+  document.getElementById("secleg").innerHTML = parts.map(o => `<span><i style="background:${o.color}"></i>${esc(o.name)}</span>`).join("");
+  document.getElementById("sectbl").innerHTML = `<thead><tr><th class="l">${word}</th>${["評価額", "取得金額", "配当（税引前）", "配当（税引後）"].map(h => `<th>${h}</th><th>割合</th>`).join("")}</tr></thead><tbody>`
+    + [...all, { name: "合計", ...tot }].map(o => `<tr><td class="l">${esc(o.name)}</td>${Object.keys(KEYS).map(k => `<td>${fmt(o[k])}</td><td>${pct(share(o, k), 1, false)}</td>`).join("")}</tr>`).join("") + "</tbody>";
+
+  if (!window.Chart) return;
+
+  // 名前と割合を円の中に書く。収まらない部分は割合だけ、それも収まらなければ書かない（名前は下の凡例と表で分かる）
+  const inner = { id: "inner", afterDatasetsDraw(ch) {
+    const c = ch.ctx, d = ch.data.datasets[0].data, sum = d.reduce((a, b) => a + b, 0);
+    c.save(); c.textAlign = "center"; c.textBaseline = "middle";
+    ch.getDatasetMeta(0).data.forEach((arc, i) => {
+      if (!sum || !d[i]) return;
+      const mid = (arc.startAngle + arc.endAngle) / 2, r = arc.outerRadius * 0.66, x = arc.x + Math.cos(mid) * r, y = arc.y + Math.sin(mid) * r;
+      const n = parts[i].name.replace(/（.*/, "");
+      c.fillStyle = ["#257de0", "#008a17", "#6a4ce2", "#ec4647"].includes(parts[i].color) ? "#fff" : "#0b0b0b";
+      const label = n.length > 6 ? n.slice(0, 5) + "…" : n, rate = pct(d[i] / sum, 1, false);
+      // 文字の四角の4つの角が、すべてその部分の中に入っているか
+      const fits = (w, h) => [[-w, -h], [w, -h], [-w, h], [w, h]].every(([dx, dy]) => {
+        const px = x + dx / 2 - arc.x, py = y + dy / 2 - arc.y, turn = 2 * Math.PI;
+        const a = (((Math.atan2(py, px) - arc.startAngle) % turn) + turn) % turn;
+        return Math.hypot(px, py) < arc.outerRadius && a <= arc.endAngle - arc.startAngle;
+      });
+      c.font = "600 11px sans-serif"; const w = c.measureText(label).width;
+      if (fits(w, 26)) { c.fillText(label, x, y - 7); c.font = "11px sans-serif"; c.fillText(rate, x, y + 7); }
+      else { c.font = "11px sans-serif"; if (fits(c.measureText(rate).width, 12)) c.fillText(rate, x, y); }
+    });
+    c.restore();
+  } };
+  ["pieValue", "pieCost", "pieDiv"].forEach(id => Chart.getChart(id)?.destroy());  // 切り替えのときは描き直す
+  const pie = (id, k) => new Chart(document.getElementById(id), {
+    type: "pie", plugins: [inner],
+    data: { labels: parts.map(o => o.name), datasets: [{ data: parts.map(o => o[k]), backgroundColor: parts.map(o => o.color), borderColor: "#fff", borderWidth: 2 }] },
+    options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: {
+      label: t => { const sum = t.dataset.data.reduce((a, b) => a + b, 0); return ` ${fmt(t.raw)} 円（${pct(sum ? t.raw / sum : null, 1, false)}）`; } } } } }
+  });
+  pie("pieValue", "value"); pie("pieCost", "cost");
+  let mode = localStorage.getItem("kabu-divpie") === "net" ? "net" : "gross";
+  const pd = pie("pieDiv", mode), btns = document.querySelectorAll("#divseg button");
+  const mark = () => btns.forEach(b => { b.classList.toggle("on", b.dataset.d === mode); b.setAttribute("aria-pressed", b.dataset.d === mode); });
+  btns.forEach(b => b.onclick = () => { mode = b.dataset.d; localStorage.setItem("kabu-divpie", mode); pd.data.datasets[0].data = parts.map(o => o[mode]); pd.update(); mark(); });
+  mark();
+}
+
 function render(D) {
   const S = D.stocks;
   window.KABU_DATA = D;
@@ -302,6 +404,8 @@ function render(D) {
     ["年間配当（税引後）", fmt(T.net) + " 円", "利回り " + pct(T.cost ? T.net / T.cost : null, 2, false)],
     ["月換算（税引後）", fmt(T.net / 12) + " 円", "年間配当（税引後）÷ 12"],
   ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
+
+  drawSectors(S);
 
   // 列の定義（シート3の並び＋SBIアプリの列）
   const C = [
@@ -498,6 +602,7 @@ const ED = (() => {
   const FILE = "holdings.enc.json", GH_KEY = "kabu-gh", ITER = 310000;
   const $ = id => document.getElementById(id);
   let rows = [], sha = null, token = null, repo = null, dirty = false;
+  let master = null, masterLoad = null;  // 上場銘柄の一覧（コード → {name, sector}）
 
   // CSV（カンマ区切り。「"」で囲んだ値の中のカンマ・改行にも対応）
   function parseCSV(text) {
@@ -559,6 +664,44 @@ const ED = (() => {
     return `${owner}/${p || h}`;
   }
 
+  // 上場銘柄の一覧（master.py が作る）。無くても、手入力で使える。
+  function loadMaster() {
+    return masterLoad ||= (async () => {
+      try {
+        const r = await fetch("master.enc.json", { cache: "no-cache" });
+        if (!r.ok) throw new Error(r.status);
+        const E = await r.json(), D = await decryptData(E, window.KABU_PASS);
+        master = new Map(D.rows.map(([c, name, sector]) => [c, { name, sector }]));
+        $("edauto").textContent = "「行を追加」を押して証券コードを入れると、銘柄名とセクターが自動で入ります。あとは株数と取得単価を入れてください。";
+      } catch (e) {
+        masterLoad = null;  // 次に開いたときに、もう一度読む
+        $("edauto").textContent = "銘柄の一覧をまだ読み込めないため、銘柄名とセクターは手で入れてください（一覧は、GitHub の自動実行で作られます）。";
+      }
+    })();
+  }
+  const normCode = v => (v || "").normalize("NFKC").trim().toUpperCase();
+  // 同じ業種の銘柄をすでに持っていれば、そこで使っているセクター名に合わせる（円グラフで別々に分かれないように）
+  function sectorName(hit, self) {
+    const n = {};
+    rows.forEach(r => { if (r !== self && r["セクター"] && master.get(normCode(r["コード"]))?.sector === hit.sector) n[r["セクター"]] = (n[r["セクター"]] || 0) + 1; });
+    return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || hit.sector;
+  }
+  // 空の欄と、前に自動で入れたままの欄だけを書き換える（手で入れた値は残す）
+  async function autofill(r, tr) {
+    await loadMaster();
+    if (!master) return;
+    const code = normCode(r["コード"]), full = /^[0-9A-Z]{4}$/.test(code), hit = full ? master.get(code) : null;
+    const val = { "銘柄名": hit?.name || "", "セクター": hit ? sectorName(hit, r) : "" };
+    r._auto ||= {};
+    for (const h in val) {
+      if ((r[h] || "") !== "" && r[h] !== r._auto[h]) continue;
+      r[h] = r._auto[h] = val[h];
+      tr.querySelector(`[data-h="${h}"]`).value = val[h];
+    }
+    if (hit) msg(`${code}：${hit.name}` + (r["銘柄名"] !== hit.name ? "（銘柄名は、入力済みの「" + r["銘柄名"] + "」を残しました。違う場合は、銘柄名とセクターを直してください）" : ""), "ok");
+    else if (full) msg(`${code} は銘柄の一覧にありません。コードを確かめてください。最近上場した銘柄なら、銘柄名とセクターを手で入れてください。`, "ng");
+  }
+
   // 表示
   const msg = (t, cls = "") => { const m = $("edmsg"); m.textContent = t; m.className = cls; };
   const show = (...ids) => ["edoff", "edconn", "edimport", "edmain"].forEach(i => { $(i).style.display = ids.includes(i) ? "" : "none"; });
@@ -576,6 +719,7 @@ const ED = (() => {
         el.value = r[el.dataset.h] ?? "";
         el.oninput = el.onchange = () => { r[el.dataset.h] = el.value; dirty = true; el.classList.remove("bad"); };
       });
+      tr.querySelector('[data-h="コード"]').addEventListener("input", () => autofill(r, tr));
       tr.querySelector(".del").onclick = () => { rows.splice(i, 1); dirty = true; table(); };
       tb.appendChild(tr);
     });
@@ -584,7 +728,7 @@ const ED = (() => {
     const errs = [], seen = new Set();
     const bad = (i, h, t) => { errs.push(`${i + 1}行目「${h}」：${t}`); const el = $("edtbl").tBodies[0].rows[i]?.querySelector(`[data-h="${h}"]`); if (el) el.classList.add("bad"); };
     rows.forEach((r, i) => {
-      r["コード"] = (r["コード"] || "").trim().toUpperCase();
+      r["コード"] = normCode(r["コード"]);
       const n = h => Number((r[h] || "").replace(/,/g, ""));
       if (!/^[0-9A-Z]{4}$/.test(r["コード"])) bad(i, "コード", "証券コード4桁（英数字）を入れてください");
       else if (seen.has(r["コード"])) bad(i, "コード", "同じコードが2回あります"); else seen.add(r["コード"]);
@@ -624,6 +768,7 @@ const ED = (() => {
 
   async function open() {
     if (!window.KABU_PASS) return show("edoff");
+    loadMaster();
     const saved = JSON.parse(localStorage.getItem(GH_KEY) || "null");
     $("ghrepo").value = saved?.repo || guessRepo();
     if (!saved) { show("edconn"); return msg("最初に、GitHub との接続を設定してください。"); }
