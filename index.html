@@ -121,6 +121,7 @@
   .ed button.del { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 4px 8px; cursor: pointer; color: var(--plus); }
   .ed td.codecell { white-space: nowrap; } .ed td.codecell input { width: 62px; }
   .ed button.re { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 4px 6px; margin-left: 4px; font-size: 11px; cursor: pointer; color: var(--accent); }
+  .note.ng { color: var(--plus); white-space: pre-wrap; }
   .btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
   .btns button, .gh button { font-size: 13px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
   .btns button.primary, .gh button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -185,7 +186,7 @@
     </section>
     <section class="panel" id="p-edit">
       <div class="card" id="edoff" style="display:none">
-        <h2>銘柄の編集</h2>
+        <h2>銘柄の編集 <span style="font-size:12px;font-weight:normal;color:#777">画面の版：2026-12-23</span></h2>
         <div class="note">この機能は、GitHub で公開している（合言葉で開く）ページでだけ使えます。手元で試すときは、holdings.csv を直してください。</div>
       </div>
       <div class="card" id="edconn" style="display:none">
@@ -649,11 +650,11 @@ const ED = (() => {
       ...opt, cache: "no-store",
       headers: { Authorization: `Bearer ${token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", ...(opt.headers || {}) },
     });
-    if (r.status === 404) return null;
+    if (r.status === 404 && (opt.method || "GET") === "GET") return null;
     if (!r.ok) {
       const t = await r.text();
       const why = r.status === 401 ? "アクセストークンが違うか、期限が切れています。"
-        : r.status === 403 ? "アクセストークンに、このリポジトリへの書き込みの権限がありません。"
+        : r.status === 403 || r.status === 404 ? "アクセストークンに、このリポジトリへの書き込みの権限がありません。"
         : r.status === 409 || r.status === 422 ? "別の端末で先に保存されたようです。「GitHub から読み直す」を押してから、もう一度直してください。" : "";
       throw new Error(`GitHub の応答が ${r.status} でした。${why}\n${t.slice(0, 200)}`);
     }
@@ -667,21 +668,50 @@ const ED = (() => {
   }
 
   // 上場銘柄の一覧（master.py が作る）。無くても、手入力で使える。
+  let masterWhy = "";  // 一覧を読めなかった理由
   function loadMaster() {
     return masterLoad ||= (async () => {
+      const box = $("edauto");
+      box.className = "note"; box.textContent = "銘柄の一覧を読み込んでいます…";
       try {
-        const r = await fetch("master.enc.json", { cache: "no-cache" });
-        if (!r.ok) throw new Error(r.status);
-        const E = await r.json(), D = await decryptData(E, window.KABU_PASS);
+        // 公開ページに無ければ、リポジトリから直接読む
+        let E = null;
+        const r = await fetch("master.enc.json", { cache: "no-cache" }).catch(() => null);
+        if (r?.ok) E = await r.json().catch(() => null);
+        if (!E?.ct && token) {
+          const f = await gh("contents/master.enc.json");
+          if (f) E = f.content ? JSON.parse(atob(f.content.replace(/\s/g, ""))) : null;
+        }
+        if (!E?.ct) throw new Error(await whyNoMaster());
+        const D = await decryptData(E, window.KABU_PASS).catch(() => { throw new Error("一覧を開けませんでした。今の合言葉とは別の合言葉で作られています。"); });
+        if (!D.rows?.length) throw new Error("J-Quants から一覧を取得できませんでした。\n" + (D.error || ""));
         master = new Map(D.rows.map(([c, name, sector]) => [c, { name, sector }]));
-        $("edauto").textContent = "「行を追加」を押して証券コードを入れると、銘柄名とセクターが自動で入ります。あとは株数と取得単価を入れてください。追加済みの銘柄も、コードを変えるか「自動入力」を押すと、銘柄名とセクターが入れ直されます。";
+        masterWhy = "";
+        box.textContent = "「行を追加」を押して証券コードを入れると、銘柄名とセクターが自動で入ります。あとは株数と取得単価を入れてください。追加済みの銘柄も、コードを変えるか「自動入力」を押すと、銘柄名とセクターが入れ直されます。";
       } catch (e) {
-        masterLoad = null;  // 次に開いたときに、もう一度読む
-        $("edauto").textContent = "銘柄の一覧をまだ読み込めないため、銘柄名とセクターは手で入れてください（一覧は、GitHub の自動実行で作られます）。";
+        masterWhy = "銘柄名の自動入力は、まだ使えません（手では入れられます）。原因：" + e.message;
+        box.className = "note ng"; box.textContent = masterWhy;
       }
     })();
   }
-  const normCode = v => (v || "").normalize("NFKC").trim().toUpperCase();
+  // 一覧のファイルが無いとき、GitHub のどこまで用意できているかを調べる
+  async function whyNoMaster() {
+    if (!token) return "GitHub に接続していないため、一覧を読めません。";
+    if (!await gh("contents/master.py")) return "GitHub に master.py がありません。「Upload files」で、一番上の階層に上げてください。";
+    const y = await gh("contents/.github/workflows/update.yml");
+    if (!y) return "GitHub に .github/workflows/update.yml がありません。";
+    if (!atob(y.content.replace(/\s/g, "")).includes("python master.py")) return "GitHub の .github/workflows/update.yml が古いままです。新しい update.yml の中身に貼り替えてください。";
+    return "必要なファイルはそろっていますが、一覧がまだ作られていません。Actions の「株価データの更新」で「Run workflow」を押し、緑のチェックが付いてから、このページを再読み込みしてください。";
+  }
+  // 全角・空白・目に見えない文字・「.T」・5桁の書き方（72030）を、4桁のコードにそろえる
+  const normCode = v => (v || "").normalize("NFKC").replace(/[\s\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, "").toUpperCase().replace(/\.T$/, "").replace(/^([0-9][0-9A-Z]{3})0$/, "$1");
+  // 一覧に無いときの説明。コードの間違いか、一覧の側の問題かを見分けられるようにする
+  function whyNoHit(code, full) {
+    if (!code) return "この行の「コード」の欄が空です。証券コード（4桁）を入れると、銘柄名とセクターが入ります。銘柄名からコードを探すことはできません。";
+    if (!full) return `「${code}」は証券コードの形ではありません（${code.length}文字）。4桁の数字か英数字（例：7203、130A）を入れてください。`;
+    const cs = rows.map(r => normCode(r["コード"])).filter(c => /^[0-9A-Z]{4}$/.test(c)), n = cs.filter(c => master.has(c)).length;
+    return `「${code}」は銘柄の一覧にありません。コードを確かめてください。コードが正しければ、銘柄名とセクターを手で入れてください（一覧は約12週間前のもので、その後に上場した銘柄や、コードが変わった銘柄は入っていません）。\n参考：一覧は${master.size}件。この表の${cs.length}銘柄のうち、${n}銘柄は一覧にあります。`;
+  }
   // 同じ業種の銘柄をすでに持っていれば、そこで使っているセクター名に合わせる（円グラフで別々に分かれないように）
   function sectorName(hit, self) {
     const n = {};
@@ -691,8 +721,9 @@ const ED = (() => {
   // 書き換えるのは、空の欄と、前に自動で入れたままの欄。
   // 別の銘柄のコードに変えたとき（前の名前は合わなくなる）と、「自動入力」を押したとき（force）は、手で入れた値も書き換える。
   async function autofill(r, tr, force = false) {
+    if (force && !master) masterLoad = null;  // ボタンを押したら、もう一度読みに行く
     await loadMaster();
-    if (!master) return;
+    if (!master) { if (force || /^[0-9A-Z]{4}$/.test(normCode(r["コード"]))) msg(masterWhy, "ng"); return; }
     const code = normCode(r["コード"]), full = /^[0-9A-Z]{4}$/.test(code), hit = full ? master.get(code) : null;
     const val = { "銘柄名": hit?.name || "", "セクター": hit ? sectorName(hit, r) : "" };
     r._auto ||= {};
@@ -704,7 +735,7 @@ const ED = (() => {
     }
     if (hit) { r._base = code; dirty = true; }
     if (hit) msg(`${code}：${hit.name}` + (r["銘柄名"] !== hit.name ? "（銘柄名は、入力済みの「" + r["銘柄名"] + "」を残しました。違う場合は、銘柄名とセクターを直してください）" : ""), "ok");
-    else if (full || force) msg(`${code || "（空欄）"} は銘柄の一覧にありません。コードを確かめてください。最近上場した銘柄なら、銘柄名とセクターを手で入れてください。`, "ng");
+    else if (full || force) msg(whyNoHit(code, full), "ng");
   }
 
   // 表示
@@ -753,12 +784,14 @@ const ED = (() => {
   }
 
   async function load() {
+    if (!master) { masterLoad = null; loadMaster(); }
     msg("GitHub から読み込んでいます…");
     const f = await gh(`contents/${FILE}`);
     if (!f) { sha = null; rows = []; show("edconn", "edimport"); msg(""); return; }
     sha = f.sha;
     const E = JSON.parse(atob(f.content.replace(/\s/g, "")));
-    rows = fromCSV((await decryptData(E, window.KABU_PASS)).csv);
+    const H = await decryptData(E, window.KABU_PASS).catch(() => { throw new Error("保有銘柄のファイルを開けませんでした。今の合言葉とは別の合言葉で保存されています。"); });
+    rows = fromCSV(H.csv);
     dirty = false; table(); show("edmain"); msg(`${rows.length}銘柄を読み込みました。`, "ok");
   }
   async function save() {
@@ -778,12 +811,11 @@ const ED = (() => {
 
   async function open() {
     if (!window.KABU_PASS) return show("edoff");
-    loadMaster();
     const saved = JSON.parse(localStorage.getItem(GH_KEY) || "null");
     $("ghrepo").value = saved?.repo || guessRepo();
     if (!saved) { show("edconn"); return msg("最初に、GitHub との接続を設定してください。"); }
     try {
-      repo = saved.repo; token = token || (await decryptData(saved.tok, window.KABU_PASS)).t;
+      repo = saved.repo; token = token || (await decryptData(saved.tok, window.KABU_PASS).catch(() => { throw new Error("この端末に保存したトークンを開けませんでした。リポジトリとアクセストークンを入れ直して、「接続する」を押してください。"); })).t;
       if (rows.length && dirty) return show("edmain");
       await load();
     } catch (e) { show("edconn", "edmain"); $("edmain").style.display = rows.length ? "" : "none"; msg(e.message, "ng"); }
