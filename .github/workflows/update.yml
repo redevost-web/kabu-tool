@@ -51,6 +51,14 @@ jobs:
           JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}   # 未登録なら J-Quants は飛ばす
         run: python fetch.py
 
+      # 「銘柄の編集」でコードから銘柄名を入れるための一覧（30日ごとに作り直す）
+      - name: 銘柄一覧を取得して暗号化する
+        continue-on-error: true
+        env:
+          DATA_PASSPHRASE: ${{ secrets.DATA_PASSPHRASE }}
+          JQUANTS_API_KEY: ${{ secrets.JQUANTS_API_KEY }}
+        run: python master.py
+
       - name: 取得結果を次回のために保存する
         if: always()
         uses: actions/cache/save@v4
@@ -63,6 +71,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data.enc.js
+          if [ -f master.enc.json ]; then git add master.enc.json; fi
           git diff --cached --quiet || git commit -m "データ更新 $(TZ=Asia/Tokyo date +'%Y-%m-%d %H:%M')"
           # 動いている間に「銘柄の編集」で保存されていても、その変更の上に重ねて保存する
           git pull --rebase
@@ -72,6 +81,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html data.enc.js _site/
+          if [ -f master.enc.json ]; then cp master.enc.json _site/; fi
 
       - uses: actions/upload-pages-artifact@v3
         with:
