@@ -5,9 +5,13 @@ on:
   schedule:
     - cron: "30 7 * * 1-5"   # 平日 16:30（日本時間）。GitHub の都合で数十分遅れることがある
   workflow_dispatch:          # 画面の「Run workflow」ボタンで手動でも動かせる
-  push:                       # ページの「銘柄の編集」で保存したら、すぐに取り直す
+  push:                       # ページの「銘柄の編集」で保存したときと、プログラムを上げ直したときに、すぐ動かす
     paths:
       - holdings.enc.json
+      - index.html
+      - "*.py"
+      - requirements.txt
+      - .github/workflows/update.yml
 
 permissions:
   contents: write   # data.enc.js を保存するため
@@ -26,7 +30,11 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      # 起動のきっかけになった時点ではなく、今の最新を取り出す
+      # （前の実行が終わるのを待っている間に data.enc.js が更新されると、保存のときに衝突して失敗するため）
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref_name }}
 
       - uses: actions/setup-python@v5
         with:
