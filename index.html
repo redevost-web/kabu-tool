@@ -166,6 +166,16 @@
         <div class="leg" id="secleg"></div>
         <details id="sectbl-d"><summary id="sectbl-s"></summary><div style="overflow-x:auto"><table class="plain" id="sectbl"></table></div></details>
       </details>
+      <details class="card" id="histbox" open style="display:none">
+        <summary>資産の推移</summary>
+        <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px">
+          <span class="seg" id="histkind"><button type="button" data-v="value">評価額と取得金額</button><button type="button" data-v="pl">評価損益</button><button type="button" data-v="div">年間配当</button></span>
+          <span class="seg" id="histspan"><button type="button" data-v="3">3か月</button><button type="button" data-v="12">1年</button><button type="button" data-v="0">全部</button></span>
+        </div>
+        <div class="chartbox" id="histchart" style="margin-top:8px"><canvas id="cHist" role="img" aria-label="資産の推移"></canvas></div>
+        <div class="note" id="histnote"></div>
+        <details id="histtbl-d"><summary>日ごとの金額を表で見る</summary><div style="overflow:auto;max-height:360px"><table class="plain" id="histtbl"></table></div></details>
+      </details>
       <div class="tools">
         <label>並び順 <select id="order"></select></label>
         <span>見出しをクリックしても並べ替えられます。行をクリックすると、銘柄の詳細をポップアップで表示します。</span>
@@ -185,8 +195,9 @@
       </div>
     </section>
     <section class="panel" id="p-edit">
+      <div class="note" id="edver">画面の版：2026-12-23（2）</div>
       <div class="card" id="edoff" style="display:none">
-        <h2>銘柄の編集 <span style="font-size:12px;font-weight:normal;color:#777">画面の版：2026-12-23</span></h2>
+        <h2>銘柄の編集</h2>
         <div class="note">この機能は、GitHub で公開している（合言葉で開く）ページでだけ使えます。手元で試すときは、holdings.csv を直してください。</div>
       </div>
       <div class="card" id="edconn" style="display:none">
@@ -212,10 +223,12 @@
           <button id="edadd">行を追加</button>
           <button id="edreload">GitHub から読み直す（変更を取り消す）</button>
           <button id="edsave" class="primary">保存して反映する</button>
+          <button id="edcsv">CSVで手元に保存する（バックアップ）</button>
         </div>
         <div class="note">
           保存すると、保有銘柄を合言葉で暗号化して GitHub に書き込みます。その後、GitHub が自動で株価などを取り直し、数分でこのページに反映されます（再読み込みしてください）。<br>
-          優待：「あり」「なし」を選びます。支払日上書き：「権利確定月:支払月/日」を「;」で区切ります（例：3:6/24;9:12/1。日は省略できます）。
+          優待：「あり」「なし」を選びます。支払日上書き：「権利確定月:支払月/日」を「;」で区切ります（例：3:6/24;9:12/1。日は省略できます）。<br>
+          CSVで手元に保存する：合言葉を忘れたときのための控えです。CSVは暗号化されていないので、他の人が見られる場所には置かないでください。
         </div>
       </div>
       <div id="edmsg"></div>
@@ -363,6 +376,51 @@ function drawPies(S, unit) {
   mark();
 }
 
+// ---- 資産の推移（history.py が毎日1行ずつ書き足す history.enc.json を読む） ----
+async function drawHistory() {
+  const $ = id => document.getElementById(id), box = $("histbox"), note = $("histnote");
+  if (!window.KABU_PASS) return;  // 手元で開いたとき（暗号化なし）は出さない
+  box.style.display = "";
+  box.open = localStorage.getItem("kabu-histbox") !== "0";
+  box.addEventListener("toggle", () => localStorage.setItem("kabu-histbox", box.open ? "1" : "0"));
+  const stop = t => { note.textContent = t; ["histkind", "histspan", "histchart", "histtbl-d"].forEach(i => { $(i).style.display = "none"; }); };
+  let H;
+  try {
+    const r = await fetch("history.enc.json", { cache: "no-cache" });
+    if (r.status === 404) return stop("まだ記録がありません。次の自動更新から、毎日の合計を1日分ずつ記録します。");
+    if (!r.ok) throw new Error("応答 " + r.status);
+    H = (await decryptData(await r.json(), window.KABU_PASS)).rows.map(([date, value, cost, gross, net, n]) => ({ date, value, cost, gross, net, n, pl: value - cost }));
+  } catch (e) { return stop("資産の推移を読めませんでした。ページを開き直してください。"); }
+  if (!H.length) return stop("まだ記録がありません。");
+  const KIND = { value: [["value", "評価額", "#257de0"], ["cost", "取得金額", "#f47230"]], pl: [["pl", "評価損益", "#257de0"]], div: [["gross", "税引前", "#257de0"], ["net", "税引後", "#f47230"]] };
+  const pick = (id, key, def) => {
+    const btns = [...document.querySelectorAll("#" + id + " button")], ok = btns.map(b => b.dataset.v);
+    let v = localStorage.getItem(key); if (!ok.includes(v)) v = def;
+    const mark = () => btns.forEach(b => { b.classList.toggle("on", b.dataset.v === v); b.setAttribute("aria-pressed", b.dataset.v === v); });
+    btns.forEach(b => b.onclick = () => { v = b.dataset.v; localStorage.setItem(key, v); mark(); draw(); });
+    mark();
+    return () => v;
+  };
+  const kind = pick("histkind", "kabu-histkind", "value"), span = pick("histspan", "kabu-histspan", "12");
+  $("histtbl").innerHTML = '<thead><tr><th class="l">日付</th><th>評価額</th><th>取得金額</th><th>評価損益</th><th>年間配当（税引前）</th><th>年間配当（税引後）</th><th>銘柄数</th></tr></thead><tbody>'
+    + [...H].reverse().map(h => `<tr><td class="l">${h.date}</td><td>${fmt(h.value)}</td><td>${fmt(h.cost)}</td><td class="${sign(h.pl)}">${pm(h.pl)}</td><td>${fmt(h.gross)}</td><td>${fmt(h.net)}</td><td>${h.n}</td></tr>`).join("") + "</tbody>";
+  function draw() {
+    let R = H; const m = +span();
+    if (m) { const d = new Date(H[H.length - 1].date + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() - m); const from = d.toISOString().slice(0, 10); R = H.filter(h => h.date >= from); }
+    note.textContent = `${H[0].date} から ${H.length}日分を記録しています。` + (H.length < 2 ? "2日分たまると、線になります。" : "") + "買い増しや売却をした日は、評価額と取得金額が両方動きます。";
+    if (!window.Chart) return;
+    Chart.getChart("cHist")?.destroy();
+    const K = KIND[kind()];
+    new Chart($("cHist"), { type: "line",
+      data: { labels: R.map(h => h.date), datasets: K.map(([k, label, c]) => ({ label, data: R.map(h => h[k]), borderColor: c, backgroundColor: c, borderWidth: 2, pointRadius: R.length < 15 ? 4 : 0, pointHoverRadius: 5, tension: 0 })) },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+        scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 14, maxTicksLimit: 6, callback: (v, i) => { const [y, m, d] = R[i].date.split("-"); return `${y.slice(2)}/${+m}/${+d}`; } } },
+          y: { ticks: { precision: 0, callback: v => Math.abs(v) >= 10000 ? fmt(v / 10000, v % 10000 ? 1 : 0) + "万" : fmt(v) } } },
+        plugins: { legend: { display: K.length > 1, position: "bottom" }, tooltip: { callbacks: { label: t => ` ${t.dataset.label}：${fmt(t.raw)} 円` } } } } });
+  }
+  draw();
+}
+
 function render(D) {
   const S = D.stocks;
   window.KABU_DATA = D;
@@ -409,6 +467,7 @@ function render(D) {
   ].map(([l, v, s]) => `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="s">${s}</div></div>`).join("");
 
   drawSectors(S);
+  drawHistory();
 
   // 列の定義（シート3の並び＋SBIアプリの列）
   const C = [
@@ -852,6 +911,13 @@ const ED = (() => {
       $("edtbl").tBodies[0].lastElementChild.querySelector("input").focus(); };
     $("edreload").onclick = async () => { if (dirty && !confirm("直した内容を取り消して、GitHub から読み直しますか？")) return; try { await load(); } catch (e) { msg(e.message, "ng"); } };
     $("edsave").onclick = save;
+    $("edcsv").onclick = () => {
+      const a = document.createElement("a"), t = new Date(), p = n => String(n).padStart(2, "0");
+      a.href = URL.createObjectURL(new Blob(["\ufeff" + toCSV(rows)], { type: "text/csv" }));  // 先頭の印は、Excel での文字化けを防ぐ
+      a.download = `保有銘柄_${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}.csv`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      msg(`${rows.length}銘柄をCSVに保存しました。` + (dirty ? "まだ「保存して反映する」を押していない変更も入っています。" : ""), "ok");
+    };
     window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
   }
   return { init, parseCSV, toCSV, fromCSV, encrypt };
