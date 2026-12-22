@@ -119,6 +119,8 @@
   .ed input.bad { border-color: var(--plus); background: #fff5f5; }
   .ed input.num { text-align: right; }
   .ed button.del { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 4px 8px; cursor: pointer; color: var(--plus); }
+  .ed td.codecell { white-space: nowrap; } .ed td.codecell input { width: 62px; }
+  .ed button.re { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 4px 6px; margin-left: 4px; font-size: 11px; cursor: pointer; color: var(--accent); }
   .btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
   .btns button, .gh button { font-size: 13px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
   .btns button.primary, .gh button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -672,7 +674,7 @@ const ED = (() => {
         if (!r.ok) throw new Error(r.status);
         const E = await r.json(), D = await decryptData(E, window.KABU_PASS);
         master = new Map(D.rows.map(([c, name, sector]) => [c, { name, sector }]));
-        $("edauto").textContent = "「行を追加」を押して証券コードを入れると、銘柄名とセクターが自動で入ります。あとは株数と取得単価を入れてください。";
+        $("edauto").textContent = "「行を追加」を押して証券コードを入れると、銘柄名とセクターが自動で入ります。あとは株数と取得単価を入れてください。追加済みの銘柄も、コードを変えるか「自動入力」を押すと、銘柄名とセクターが入れ直されます。";
       } catch (e) {
         masterLoad = null;  // 次に開いたときに、もう一度読む
         $("edauto").textContent = "銘柄の一覧をまだ読み込めないため、銘柄名とセクターは手で入れてください（一覧は、GitHub の自動実行で作られます）。";
@@ -686,20 +688,23 @@ const ED = (() => {
     rows.forEach(r => { if (r !== self && r["セクター"] && master.get(normCode(r["コード"]))?.sector === hit.sector) n[r["セクター"]] = (n[r["セクター"]] || 0) + 1; });
     return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || hit.sector;
   }
-  // 空の欄と、前に自動で入れたままの欄だけを書き換える（手で入れた値は残す）
-  async function autofill(r, tr) {
+  // 書き換えるのは、空の欄と、前に自動で入れたままの欄。
+  // 別の銘柄のコードに変えたとき（前の名前は合わなくなる）と、「自動入力」を押したとき（force）は、手で入れた値も書き換える。
+  async function autofill(r, tr, force = false) {
     await loadMaster();
     if (!master) return;
     const code = normCode(r["コード"]), full = /^[0-9A-Z]{4}$/.test(code), hit = full ? master.get(code) : null;
     const val = { "銘柄名": hit?.name || "", "セクター": hit ? sectorName(hit, r) : "" };
     r._auto ||= {};
+    const over = hit && (force || (r._base && r._base !== code));
     for (const h in val) {
-      if ((r[h] || "") !== "" && r[h] !== r._auto[h]) continue;
+      if (!over && (r[h] || "") !== "" && r[h] !== r._auto[h]) continue;
       r[h] = r._auto[h] = val[h];
       tr.querySelector(`[data-h="${h}"]`).value = val[h];
     }
+    if (hit) { r._base = code; dirty = true; }
     if (hit) msg(`${code}：${hit.name}` + (r["銘柄名"] !== hit.name ? "（銘柄名は、入力済みの「" + r["銘柄名"] + "」を残しました。違う場合は、銘柄名とセクターを直してください）" : ""), "ok");
-    else if (full) msg(`${code} は銘柄の一覧にありません。コードを確かめてください。最近上場した銘柄なら、銘柄名とセクターを手で入れてください。`, "ng");
+    else if (full || force) msg(`${code || "（空欄）"} は銘柄の一覧にありません。コードを確かめてください。最近上場した銘柄なら、銘柄名とセクターを手で入れてください。`, "ng");
   }
 
   // 表示
@@ -710,6 +715,7 @@ const ED = (() => {
     t.innerHTML = "<thead><tr>" + HEAD.map(h => `<th>${h}</th>`).join("") + "<th></th></tr></thead><tbody></tbody>";
     const tb = t.tBodies[0];
     rows.forEach((r, i) => {
+      r._base ??= normCode(r["コード"]);  // 今の銘柄名が、どのコードのものか
       const tr = document.createElement("tr");
       tr.innerHTML = HEAD.map(h => h === "優待"
         ? `<td style="min-width:${W[h]}px"><select data-h="${h}"><option value="">未入力</option><option>あり</option><option>なし</option></select></td>`
@@ -720,6 +726,10 @@ const ED = (() => {
         el.oninput = el.onchange = () => { r[el.dataset.h] = el.value; dirty = true; el.classList.remove("bad"); };
       });
       tr.querySelector('[data-h="コード"]').addEventListener("input", () => autofill(r, tr));
+      const re = document.createElement("button");
+      re.type = "button"; re.className = "re"; re.textContent = "自動入力"; re.title = "このコードの銘柄名とセクターを入れ直す";
+      re.onclick = () => autofill(r, tr, true);
+      const cc = tr.querySelector('[data-h="コード"]').parentElement; cc.classList.add("codecell"); cc.appendChild(re);
       tr.querySelector(".del").onclick = () => { rows.splice(i, 1); dirty = true; table(); };
       tb.appendChild(tr);
     });
