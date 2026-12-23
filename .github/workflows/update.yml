@@ -102,7 +102,7 @@ jobs:
         run: |
           mkdir _site
           cp index.html data.enc.js _site/
-          for f in master.enc.json history.enc.json; do if [ -f $f ]; then cp $f _site/; fi; done
+          for f in master.enc.json history.enc.json holdings.enc.json; do if [ -f $f ]; then cp $f _site/; fi; done
 
       - uses: actions/upload-pages-artifact@v3
         with:
