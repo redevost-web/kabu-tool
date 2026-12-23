@@ -135,13 +135,29 @@
   .ed-wrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card); }
   table.ed { border-collapse: collapse; width: max-content; min-width: 100%; }
   .ed th { background: var(--head); color: var(--sub); font-size: 12px; font-weight: 500; padding: 6px; text-align: left; white-space: nowrap; }
-  .ed td { padding: 3px 4px; border-top: 1px solid var(--line); }
-  .ed input, .ed select { font-size: 13px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 4px; width: 100%; background: var(--card); }
-  .ed input.bad { border-color: var(--plus); background: var(--bad); }
-  .ed input.num { text-align: right; }
-  .ed button.del { border: 1px solid var(--line); background: var(--card); border-radius: 4px; padding: 4px 8px; cursor: pointer; color: var(--plus); }
-  .ed td.codecell { white-space: nowrap; } .ed td.codecell input { width: 62px; }
-  .ed button.re { border: 1px solid var(--line); background: var(--card); border-radius: 4px; padding: 4px 6px; margin-left: 4px; font-size: 11px; cursor: pointer; color: var(--accent); }
+  .ed td { padding: 8px 8px; border-top: 1px solid var(--line); font-size: 13px; white-space: nowrap; }
+  .ed th.num, .ed td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .ed tbody tr { cursor: pointer; } .ed tbody tr:hover td { background: var(--hover); }
+  .ed td.bad { background: var(--bad); color: var(--plus); }
+  .ed .cut { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+  .ed button.code { border: none; background: none; padding: 4px 2px; font: inherit; font-weight: 600; color: var(--accent); text-decoration: underline; cursor: pointer; }
+  /* 入力のポップアップ */
+  dialog.pop { border: 1px solid var(--line); border-radius: 12px; background: var(--bg); color: var(--text); width: min(560px, calc(100% - 24px)); max-height: 92vh; overflow: hidden; padding: 0; box-shadow: 0 12px 40px rgba(0,0,0,.3); }
+  dialog.pop::backdrop { background: rgba(20, 24, 31, .5); }
+  .pop form { display: flex; flex-direction: column; max-height: calc(92vh - 2px); margin: 0; }
+  .pop .ph { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid var(--line); } .pop .ph h2 { font-size: 16px; margin: 0; }
+  .pop .ph .close { position: static; float: none; flex: none; }
+  .pop .pb { overflow-y: auto; padding: 12px 16px; flex: 1; }
+  .pop .pf { border-top: 1px solid var(--line); padding: 8px 16px 10px; } .pop .pf .btns { margin: 0; }
+  .fld { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fld label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--sub); min-width: 0; } .fld .wide { grid-column: 1 / -1; }
+  .fld input, .fld select { font-size: 16px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); width: 100%; min-width: 0; }
+  .fld input.bad { border-color: var(--plus); background: var(--bad); }
+  .fld .with { display: flex; gap: 6px; } .fld .with button, .pop .sub button { flex: none; font-size: 13px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--accent); cursor: pointer; min-height: 36px; }
+  .pop .sub { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); } .pop .sub button.del { color: var(--plus); }
+  .popmsg { font-size: 13px; white-space: pre-wrap; max-height: 22vh; overflow-y: auto; } .popmsg:not(:empty) { margin-bottom: 8px; } .popmsg.ng { color: var(--plus); } .popmsg.ok { color: var(--ok); }
+  #edfoot { position: sticky; bottom: 0; z-index: 5; background: var(--bg); padding: 8px 0; border-top: 1px solid var(--line); }
+  #edsaverow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; } #edsaverow .btns { margin: 0; } #edstate { font-size: 13px; font-weight: 600; color: var(--plus); }
   .note.ng { color: var(--plus); white-space: pre-wrap; }
   .btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
   .btns button, .gh button { font-size: 13px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
@@ -149,7 +165,7 @@
   .btns button:disabled { opacity: .5; cursor: default; }
   .gh { display: grid; grid-template-columns: max-content 1fr; gap: 8px 10px; align-items: center; max-width: 640px; }
   .gh input { font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; width: 100%; }
-  #edmsg { font-size: 13px; margin-top: 6px; white-space: pre-wrap; } #edmsg.ng { color: var(--plus); } #edmsg.ok { color: var(--ok); }
+  #edmsg { font-size: 13px; margin-bottom: 6px; white-space: pre-wrap; max-height: 30vh; overflow-y: auto; } #edmsg.ng { color: var(--plus); } #edmsg.ok { color: var(--ok); }
   #edimport textarea { width: 100%; min-height: 120px; font-family: monospace; font-size: 12px; }
   #forget { float: right; font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; color: var(--sub); display: none; }
   /* お知らせ・予定・記録 */
@@ -165,16 +181,14 @@
   .bar { height: 6px; border-radius: 3px; background: var(--line); margin: 6px 0 4px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent-bg); }
   #p-rec table button { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--accent); cursor: pointer; }
   #p-rec button:disabled { opacity: .5; }
-  .trade { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 10px 0; } .trade summary { font-weight: 600; cursor: pointer; }
-  .tform { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 10px; }
-  .tform label, .goal { font-size: 12px; color: var(--sub); } .tform label { display: flex; flex-direction: column; gap: 3px; }
-  .tform input, .tform select, .goal input { font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); width: 130px; }
+  .goal { font-size: 12px; color: var(--sub); margin: 12px 0; }
+  .goal input { font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); width: 130px; }
   #theme { float: right; font-size: 12px; margin-right: 8px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--sub); }
   .tabs { overflow-x: auto; } .tabs button { white-space: nowrap; }
   @media (max-width: 860px) {
     .tabs button { padding: 8px 10px; }
     .hold .stk1 { left: auto; } .hold .stk2 { left: 0; } .hold .name { max-width: 116px; overflow: hidden; text-overflow: ellipsis; }
-    #theme, #forget, #order, .seg button, .btns button, .ed button.del, .ed button.re, #p-rec table button { min-height: 36px; }
+    #theme, #forget, #order, .seg button, .btns button, .ed button.code, #p-rec table button { min-height: 36px; }
     #theme { margin-right: 14px; } header { padding: 8px 12px; }
   }
   :root[data-theme="dark"] .tag.yes, :root[data-theme="dark"] .mk.warn { background: #33290f; color: #f3c65a; border-color: #7a5c14; }
@@ -226,10 +240,11 @@
         <div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:8px">
           <span class="seg" id="histkind"><button type="button" data-v="value">評価額と取得金額</button><button type="button" data-v="pl">評価損益</button><button type="button" data-v="div">年間配当</button></span>
           <span class="seg" id="histspan"><button type="button" data-v="3">3か月</button><button type="button" data-v="12">1年</button><button type="button" data-v="0">全部</button></span>
+          <span class="seg" id="divmode" style="display:none"><button type="button" data-v="past">今の株数で過去10年</button><button type="button" data-v="rec">記録した額</button></span>
         </div>
         <div class="chartbox" id="histchart" style="margin-top:8px"><canvas id="cHist" role="img" aria-label="資産の推移"></canvas></div>
         <div class="note" id="histnote"></div>
-        <details id="histtbl-d"><summary>日ごとの金額を表で見る</summary><div style="overflow:auto;max-height:360px"><table class="plain" id="histtbl"></table></div></details>
+        <details id="histtbl-d"><summary id="histtbl-s">日ごとの金額を表で見る</summary><div style="overflow:auto;max-height:360px"><table class="plain" id="histtbl"></table></div></details>
       </details>
       <div class="tools">
         <label>並び順 <select id="order"></select></label>
@@ -256,14 +271,14 @@
         <div class="card"><h2>年ごとのまとめ</h2><div style="overflow-x:auto"><table class="plain" id="rectotal"></table></div>
           <div class="note">記録した売買と、2026-12-23 以後に権利が付いた配当を集計しています。配当は支払日の年に入れます。NISAで買った額は、「買い」で記録した分だけの合計です（成長投資枠は年240万円まで。証券会社では受渡日の年で数えるため、年末の買いはずれることがあります）。</div></div>
         <div class="card"><h2>受け取る配当</h2><div style="overflow:auto;max-height:420px"><table class="plain" id="recdiv"></table></div>
-          <div class="note">権利落ち日の前の日に持っていた株数から計算した金額です。実際の入金額と違うときは「金額を直す」で直せます。支払日が目安の月のものは、その月の末日に「受取済み」に変わります。ここに出ない配当だけを、「銘柄の編集」の「配当を手で足す」で足してください。</div></div>
+          <div class="note">権利落ち日の前の日に持っていた株数から計算した金額です。実際の入金額と違うときは「金額を直す」で直せます。支払日が目安の月のものは、その月の末日に「受取済み」に変わります。ここに出ない配当だけを、「銘柄の編集」の「売買・配当・分割を記録」で足してください。</div></div>
         <div class="card"><h2>売買の記録</h2><div style="overflow:auto;max-height:420px"><table class="plain" id="rectrade"></table></div>
           <div class="note">売却損益は、この表の取得単価で計算した目安です。証券会社の計算とは、端数や、特定口座とNISAの分け方で違うことがあります。確定申告には、証券会社の年間取引報告書を使ってください。</div></div>
         <div class="btns"><button id="reccsv">記録をCSVで手元に保存する</button></div>
       </div>
     </section>
     <section class="panel" id="p-edit">
-      <div class="note" id="edver">画面の版：2026-12-23（4）</div>
+      <div class="note" id="edver">画面の版：2026-12-23（6）</div>
       <div class="card" id="edoff" style="display:none">
         <h2>銘柄の編集</h2>
         <div class="note">この機能は、GitHub で公開している（合言葉で開く）ページでだけ使えます。手元で試すときは、holdings.csv を直してください。</div>
@@ -285,44 +300,74 @@
       </div>
       <div class="card" id="edmain" style="display:none">
         <h2>保有銘柄</h2>
-        <details class="trade" open><summary>売買・配当・分割を記録する</summary>
-          <div class="tform" id="tform">
-            <label>種類<select id="tt"><option value="buy">買い（買い増し・新規）</option><option value="sell">売り</option><option value="split">株式分割</option><option value="div">配当を手で足す</option></select></label>
-            <label>日付<input type="date" id="td"></label>
-            <label>証券コード<input id="tc" list="tcodes" autocomplete="off"></label><datalist id="tcodes"></datalist>
-            <label data-for="buy sell">株数<input id="tn" inputmode="numeric"></label>
-            <label data-for="buy sell">単価（円）<input id="tp" inputmode="decimal"></label>
-            <label data-for="buy sell">手数料（円・任意）<input id="tf" inputmode="decimal"></label>
-            <label data-for="buy sell">口座<select id="ta"><option value="toku">特定</option><option value="nisa">NISA</option></select></label>
-            <label data-for="split">1株が何株に<input id="tr" inputmode="decimal" placeholder="例：3"></label>
-            <label data-for="div">受取額（税引後）<input id="tnet" inputmode="numeric"></label>
-            <label data-for="div">税引前（任意）<input id="tgross" inputmode="numeric"></label>
-            <div class="btns" style="margin:0"><button id="tadd">表に入れる</button></div>
-          </div>
-          <div class="note">買いは、平均の取得単価を自動で計算します。売りは、株数を減らして売却損益を残します。「表に入れる」の後に、下の「保存して反映する」を押すと保存されます。持っている銘柄を最初に登録するときは、「行を追加」を使ってください。</div>
-        </details>
-        <div class="goal">配当の目標（税引後・年間・円）　<input id="goal" inputmode="numeric" placeholder="例：300000"></div>
-        <div class="note" id="edauto"></div>
-        <div class="ed-wrap"><table class="ed" id="edtbl"></table></div>
         <div class="btns">
-          <button id="edadd">行を追加</button>
+          <button id="edadd" class="primary">＋ 銘柄を追加</button>
+          <button id="edtrade">売買・配当・分割を記録</button>
+        </div>
+        <div class="note">証券コードを押すと、その銘柄の編集画面が開きます。</div>
+        <div class="ed-wrap" style="margin-top:8px"><table class="ed" id="edtbl"></table></div>
+        <div class="note" id="edauto"></div>
+        <div class="goal">配当の目標（税引後・年間・円）　<input id="goal" inputmode="numeric" placeholder="例：300000"></div>
+        <div class="btns">
           <button id="edreload">GitHub から読み直す（変更を取り消す）</button>
-          <button id="edsave" class="primary">保存して反映する</button>
           <button id="edcsv">CSVで手元に保存する（バックアップ）</button>
         </div>
         <div class="note">
           保存すると、保有銘柄を合言葉で暗号化して GitHub に書き込みます。その後、GitHub が自動で株価などを取り直し、数分でこのページに反映されます（再読み込みしてください）。<br>
-          優待：「あり」「なし」を選びます。支払日上書き：「権利確定月:支払月/日」を「;」で区切ります（例：3:6/24;9:12/1。日は省略できます）。<br>
           CSVで手元に保存する：合言葉を忘れたときのための控えです。CSVは暗号化されていないので、他の人が見られる場所には置かないでください。
         </div>
       </div>
-      <div id="edmsg"></div>
+      <div id="edfoot">
+        <div id="edmsg" role="status"></div>
+        <div id="edsaverow" style="display:none"><div class="btns"><button id="edsave" class="primary" disabled>保存して反映する</button></div><span id="edstate"></span></div>
+      </div>
     </section>
   </div>
 
+  <dialog class="pop" id="edpop" aria-labelledby="poptitle"><form id="popform" autocomplete="off">
+    <div class="ph"><h2 id="poptitle"></h2><button type="button" class="close" data-close title="閉じる（Esc）">×</button></div>
+    <div class="pb">
+      <div class="fld">
+        <label class="wide">証券コード<span class="with"><input data-h="コード" placeholder="例：7203"><button type="button" id="popauto" title="このコードの銘柄名とセクターを入れ直す">自動入力</button></span></label>
+        <label>銘柄名<input data-h="銘柄名"></label>
+        <label>セクター<input data-h="セクター" list="popsec"></label><datalist id="popsec"></datalist>
+        <label>株数<input data-h="株数" inputmode="decimal"></label>
+        <label>うち NISA の株数<input data-h="NISA株数" inputmode="decimal"></label>
+        <label>取得単価（円）<input data-h="取得単価" inputmode="decimal"></label>
+        <label>優待<select data-h="優待"><option value="">未入力</option><option>あり</option><option>なし</option></select></label>
+        <label class="wide">優待の内容<input data-h="優待内容"></label>
+        <label class="wide">配当の支払日（任意）<input data-h="支払日上書き" placeholder="例：3:6/24;9:12/1"><span>「権利確定月:支払月/日」を「;」で区切ります。例は、3月の権利が6月24日、9月の権利が12月1日の支払いです。日は省略できます。</span></label>
+        <label class="wide">IRページのURL<input data-h="IRリンク" inputmode="url"></label>
+        <label class="wide">メモ<input data-h="メモ"></label>
+      </div>
+      <div class="sub" id="popsub"><button type="button" id="poptrade">この銘柄の売買・配当・分割を記録</button><button type="button" class="del" id="popdel">この銘柄を消す</button></div>
+    </div>
+    <div class="pf"><div class="popmsg" id="popmsg" role="status"></div><div class="btns"><button class="primary" id="popok">決定</button><button type="button" id="popnext">決定して次の銘柄へ</button><button type="button" data-close>やめる</button></div></div>
+  </form></dialog>
+
+  <dialog class="pop" id="trpop" aria-labelledby="trtitle"><form id="tform" autocomplete="off">
+    <div class="ph"><h2 id="trtitle">売買・配当・分割を記録</h2><button type="button" class="close" data-close title="閉じる（Esc）">×</button></div>
+    <div class="pb">
+      <div class="fld">
+        <label class="wide">種類<select id="tt"><option value="buy">買い（買い増し・新規）</option><option value="sell">売り</option><option value="split">株式分割</option><option value="div">配当を手で足す</option></select></label>
+        <label>証券コード<input id="tc" list="tcodes"></label><datalist id="tcodes"></datalist>
+        <label>日付<input type="date" id="td"></label>
+        <label data-for="buy sell">株数<input id="tn" inputmode="numeric"></label>
+        <label data-for="buy sell">単価（円）<input id="tp" inputmode="decimal"></label>
+        <label data-for="buy sell">手数料（円・任意）<input id="tf" inputmode="decimal"></label>
+        <label data-for="buy sell">口座<select id="ta"><option value="toku">特定</option><option value="nisa">NISA</option></select></label>
+        <label data-for="split">1株が何株に<input id="tr" inputmode="decimal" placeholder="例：3"></label>
+        <label data-for="div">受取額（税引後）<input id="tnet" inputmode="numeric"></label>
+        <label data-for="div">税引前（任意）<input id="tgross" inputmode="numeric"></label>
+      </div>
+      <div class="note">買いは、平均の取得単価を自動で計算します。売りは、株数を減らして売却損益を残します。前から持っている銘柄を登録するときは、「＋ 銘柄を追加」を使ってください。</div>
+    </div>
+    <div class="pf"><div class="popmsg" id="trmsg" role="status"></div><div class="btns"><button class="primary" id="tadd">決定</button><button type="button" data-close>やめる</button></div></div>
+  </form></dialog>
+
   <div id="detail"><div class="modal" role="dialog" aria-modal="true">
     <button class="close" id="dclose" title="閉じる（Esc）">×</button>
-    <div class="dtitle"><h2 id="dname"></h2><span id="dsub"></span><span id="dlinks"></span></div>
+    <div class="dtitle"><h2 id="dname"></h2><span id="dsub"></span><span id="dlinks"></span><span class="btns" style="margin:0"><button type="button" id="dedit">この銘柄を編集</button></span></div>
     <div class="card"><div class="facts" id="facts"></div></div>
     <div class="card"><h2>月別の1株配当（権利確定月）</h2><div style="overflow-x:auto"><table class="plain" id="dmon"></table></div></div>
     <div class="grid2">
@@ -627,7 +672,25 @@ const CALC = (() => {
     dv.forEach(d => { const o = of(d.pay); if (d.pay <= now) { o.gross += d.gross; o.net += d.net; } else o.planNet += d.net; });
     return Object.entries(Y).sort((a, b) => b[0] - a[0]).map(([y, o]) => ({ y, ...o }));
   }
-  return { START, today, shift, diff, holidays, isBiz, monthEndRights, upcoming, notices, applyTrade, undoTrade, dividends, yearly, num };
+  // 今の株数のまま、過去の1株配当で計算した年ごとの配当。権利落ち日の年に入れる。1株配当は株式分割を調整済み
+  function pastDividends(stocks, tax, now, years = 10) {
+    const last = +now.slice(0, 4), Y = {};
+    for (let y = last - years + 1; y <= last; y++) Y[y] = { y, gross: 0, net: 0, part: y === last };
+    stocks.forEach(s => ((s.dividends || {}).events || []).forEach(e => {
+      const o = Y[+e.date.slice(0, 4)], ni = Math.min(s.nisaShares || 0, s.shares);
+      if (!o || e.date > now) return;
+      o.gross += e.amount * s.shares; o.net += e.amount * (ni + (s.shares - ni) * (1 - tax));
+    }));
+    const L = Object.values(Y).map(o => ({ ...o, gross: Math.round(o.gross), net: Math.round(o.net) })), i = L.findIndex(o => o.gross > 0);
+    return i < 0 ? [] : L.slice(i);
+  }
+  // 毎日の記録から、年ごとに最後の日の年間配当を取り出す
+  function recordedDividends(rows, now) {
+    const Y = {};
+    rows.forEach(h => { const y = +h.date.slice(0, 4); if (!Y[y] || h.date >= Y[y].date) Y[y] = { y, date: h.date, gross: h.gross, net: h.net, part: y === +now.slice(0, 4) }; });
+    return Object.values(Y).sort((a, b) => a.y - b.y);
+  }
+  return { pastDividends, recordedDividends, START, today, shift, diff, holidays, isBiz, monthEndRights, upcoming, notices, applyTrade, undoTrade, dividends, yearly, num };
 })();
 
 // ---- お知らせ・近い予定・配当の目標・記録（history.enc.json と、保有銘柄のファイルに入れた売買の記録を使う） ----
@@ -737,14 +800,14 @@ async function drawHistory() {
   box.style.display = "";
   box.open = localStorage.getItem("kabu-histbox") !== "0";
   box.addEventListener("toggle", () => localStorage.setItem("kabu-histbox", box.open ? "1" : "0"));
-  const stop = t => { note.textContent = t; ["histkind", "histspan", "histchart", "histtbl-d"].forEach(i => { $(i).style.display = "none"; }); };
+  const stop = t => { note.textContent = t; ["histkind", "histspan", "divmode", "histchart", "histtbl-d"].forEach(i => { $(i).style.display = "none"; }); };
   let H;
   try {
     const D = await loadHist();
     if (!D?.rows?.length) return stop("まだ記録がありません。次に株価が更新されたときから、毎日の合計を1日分ずつ記録します。");
     H = D.rows.map(([date, value, cost, gross, net, n]) => ({ date, value, cost, gross, net, n, pl: value - cost }));
   } catch (e) { return stop("資産の推移を読めませんでした。ページを開き直してください。"); }
-  const KIND = { value: [["value", "評価額", 0], ["cost", "取得金額", 1]], pl: [["pl", "評価損益", 0]], div: [["gross", "税引前", 0], ["net", "税引後", 1]] };
+  const KIND = { value: [["value", "評価額", 0], ["cost", "取得金額", 1]], pl: [["pl", "評価損益", 0]] };
   const pick = (id, key, def) => {
     const btns = [...document.querySelectorAll("#" + id + " button")], ok = btns.map(b => b.dataset.v);
     let v = localStorage.getItem(key); if (!ok.includes(v)) v = def;
@@ -753,10 +816,37 @@ async function drawHistory() {
     mark();
     return () => v;
   };
-  const kind = pick("histkind", "kabu-histkind", "value"), span = pick("histspan", "kabu-histspan", "12");
-  $("histtbl").innerHTML = '<thead><tr><th class="l">日付</th><th>評価額</th><th>取得金額</th><th>評価損益</th><th>年間配当（税引前）</th><th>年間配当（税引後）</th><th>銘柄数</th></tr></thead><tbody>'
+  const kind = pick("histkind", "kabu-histkind", "value"), span = pick("histspan", "kabu-histspan", "12"), divmode = pick("divmode", "kabu-divmode", "past");
+  const dayTable = '<thead><tr><th class="l">日付</th><th>評価額</th><th>取得金額</th><th>評価損益</th><th>年間配当（税引前）</th><th>年間配当（税引後）</th><th>銘柄数</th></tr></thead><tbody>'
     + [...H].reverse().map(h => `<tr><td class="l">${h.date}</td><td>${fmt(h.value)}</td><td>${fmt(h.cost)}</td><td class="${sign(h.pl)}">${pm(h.pl)}</td><td>${fmt(h.gross)}</td><td>${fmt(h.net)}</td><td>${h.n}</td></tr>`).join("") + "</tbody>";
+  const yTicks = { precision: 0, callback: v => Math.abs(v) >= 10000 ? fmt(v / 10000, v % 10000 ? 1 : 0) + "万" : fmt(v) };
+  // 年間配当は、年ごとの棒グラフ
+  function drawDiv() {
+    const past = divmode() === "past", stocks = window.KABU_DATA?.stocks || [], now = CALC.today();
+    const L = past ? CALC.pastDividends(stocks, TAX, now) : CALC.recordedDividends(H, now), miss = stocks.filter(s => !s.dividends?.events).length;
+    note.textContent = (past
+      ? "今の株数を、過去の1株配当に掛けた額です。実際に受け取った額ではありません。増配・減配の流れを見るために使います。権利落ち日の年に入れ、株式分割は調整済みです。" + (miss ? `配当の履歴が取れなかった${miss}銘柄は入っていません。` : "")
+      : "その時に持っていた株数での年間配当（見込み）です。年ごとに、最後に記録した日の額を出します。" + H[0].date + " から記録しています。")
+      + "「途中」の年は、まだ額が変わります。実際に受け取った額は「記録」で見られます。";
+    $("histtbl-s").textContent = "年ごとの金額を表で見る";
+    $("histtbl").innerHTML = '<thead><tr><th class="l">年</th><th>税引前</th><th>税引後</th><th>前の年との差（税引前）</th></tr></thead><tbody>'
+      + L.map((o, i) => `<tr><td class="l">${o.y}年${o.part ? "（途中）" : ""}</td><td>${fmt(o.gross)}</td><td>${fmt(o.net)}</td>${i && !o.part ? `<td class="${sign(o.gross - L[i - 1].gross)}">${pm(o.gross - L[i - 1].gross)}</td>` : "<td>—</td>"}</tr>`).reverse().join("") + "</tbody>";
+    if (!window.Chart) return;
+    Chart.getChart("cHist")?.destroy();
+    const C = tc(PIE_LIGHT, PIE_DARK);
+    new Chart($("cHist"), { type: "bar",
+      data: { labels: L.map(o => o.part ? [o.y + "年", "（途中）"] : o.y + "年"), datasets: [["gross", "税引前", C[0]], ["net", "税引後", C[1]]].map(([k, label, c]) => ({ label, data: L.map(o => o[k]), backgroundColor: L.map(o => o.part ? c + "80" : c), borderRadius: 4, maxBarThickness: 36, categoryPercentage: .75, barPercentage: .92 })) },
+      options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
+        scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 6 } }, y: { beginAtZero: true, ticks: yTicks } },
+        plugins: { legend: { display: true, position: "bottom", labels: { generateLabels: ch => ch.data.datasets.map((d, i) => ({ text: d.label, fillStyle: C[i], strokeStyle: C[i], fontColor: Chart.defaults.color, hidden: !ch.isDatasetVisible(i), datasetIndex: i })) } },
+          tooltip: { callbacks: { title: t => { const o = L[t[0].dataIndex]; return o.y + "年" + (o.part ? "（途中）" : ""); }, label: t => ` ${t.dataset.label}：${fmt(t.raw)} 円` } } } } });
+  }
   function draw() {
+    const isDiv = kind() === "div";
+    $("histspan").style.display = isDiv ? "none" : ""; $("divmode").style.display = isDiv ? "" : "none";
+    $("cHist").setAttribute("aria-label", isDiv ? "年ごとの配当" : "資産の推移");
+    if (isDiv) return drawDiv();
+    $("histtbl-s").textContent = "日ごとの金額を表で見る"; $("histtbl").innerHTML = dayTable;
     let R = H; const m = +span();
     if (m) { const d = new Date(H[H.length - 1].date + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() - m); const from = d.toISOString().slice(0, 10); R = H.filter(h => h.date >= from); }
     note.textContent = `${H[0].date} から ${H.length}日分を記録しています。` + (H.length < 2 ? "2日分たまると、線になります。" : "") + (window.KABU_DATA?.stocks?.some(s => s.priceDate && CALC.diff(s.priceDate, H[H.length - 1].date) > 5) ? "【注意】最近の分が記録されていません。GitHub の「Actions」で「その日の合計を記録する」の表示を見てください。" : "") + "買い増しや売却をした日は、評価額と取得金額が両方動きます。";
@@ -767,7 +857,7 @@ async function drawHistory() {
       data: { labels: R.map(h => h.date), datasets: K.map(([k, label, c]) => ({ label, data: R.map(h => h[k]), borderColor: c, backgroundColor: c, borderWidth: 2, pointRadius: R.length < 15 ? 4 : 0, pointHoverRadius: 5, tension: 0 })) },
       options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
         scales: { x: { grid: { display: false }, ticks: { maxRotation: 0, autoSkip: true, autoSkipPadding: 14, maxTicksLimit: 6, callback: (v, i) => { const [y, m, d] = R[i].date.split("-"); return `${y.slice(2)}/${+m}/${+d}`; } } },
-          y: { ticks: { precision: 0, callback: v => Math.abs(v) >= 10000 ? fmt(v / 10000, v % 10000 ? 1 : 0) + "万" : fmt(v) } } },
+          y: { ticks: yTicks } },
         plugins: { legend: { display: K.length > 1, position: "bottom" }, tooltip: { callbacks: { label: t => ` ${t.dataset.label}：${fmt(t.raw)} 円` } } } } });
   }
   onTheme(draw);
@@ -932,6 +1022,8 @@ function render(D) {
     if (!s) { location.hash = ""; return; }
     const L = s.links || {}, dv = s.dividends || {};
     document.getElementById("dname").textContent = s.name;
+    document.getElementById("dedit").style.display = window.KABU_PASS ? "" : "none";
+    document.getElementById("dedit").onclick = () => { closeDetail(); ED.edit(s.code); };
     document.getElementById("dsub").innerHTML = `<span class="code">${s.code}</span> <span class="sec" style="background:${secColor(s.sector)}">${s.sector}</span>`;
     document.getElementById("dlinks").innerHTML = [L.yahoo && `<a href="${L.yahoo}" target="_blank" rel="noopener">Yahoo!ファイナンス</a>`,
       L.yutai && `<a href="${L.yutai}" target="_blank" rel="noopener">優待ページ</a>`, L.ir && `<a href="${L.ir}" target="_blank" rel="noopener">IR情報</a>`].filter(Boolean).join("　");
@@ -1018,12 +1110,14 @@ function render(D) {
 // ---- 銘柄の編集（保有銘柄を合言葉で暗号化し、GitHub の holdings.enc.json に保存する） ----
 const ED = (() => {
   const HEAD = ["コード", "銘柄名", "セクター", "株数", "NISA株数", "取得単価", "優待", "優待内容", "支払日上書き", "IRリンク", "メモ"];
-  const W = { "コード": 70, "銘柄名": 150, "セクター": 90, "株数": 80, "NISA株数": 80, "取得単価": 90, "優待": 80, "優待内容": 160, "支払日上書き": 130, "IRリンク": 200, "メモ": 260 };
+  const LIST = ["コード", "銘柄名", "株数", "取得単価", "NISA株数", "セクター", "優待", "メモ"];  // 一覧に出す列。残りはポップアップで見る
   const NUMS = ["株数", "NISA株数", "取得単価"];
   const FILE = "holdings.enc.json", GH_KEY = "kabu-gh", ITER = 310000;
   const $ = id => document.getElementById(id);
+  const LABEL = { "コード": "証券コード", "NISA株数": "うち NISA の株数", "支払日上書き": "配当の支払日" };  // ポップアップでの項目の名前
   let rows = [], sha = null, token = null, repo = null, dirty = false, busy = false, loading = 0;
-  let dayShown = "";
+  let pop = null;  // 開いている編集のポップアップ。{ row: 元の行（追加のときは null）, draft: 入力中の内容 }
+  let opening = null;  // 編集タブの読み込み（終わるのを待つため）
   let book = {};  // 保有銘柄のファイルに一緒に入れる、売買の記録（trades）・配当の目標（goal）・直した配当額（divfix）
   let master = null, masterLoad = null;  // 上場銘柄の一覧（コード → {name, sector}）
 
@@ -1107,7 +1201,7 @@ const ED = (() => {
         if (!D.rows?.length) throw new Error("J-Quants から一覧を取得できませんでした。\n" + (D.error || ""));
         master = new Map(D.rows.map(([c, name, sector]) => [c, { name, sector }]));
         masterWhy = "";
-        box.textContent = "「行を追加」を押して証券コードを入れると、銘柄名とセクターが自動で入ります。あとは株数と取得単価を入れてください。追加済みの銘柄も、コードを変えるか「自動入力」を押すと、銘柄名とセクターが入れ直されます。";
+        box.textContent = "「＋ 銘柄を追加」で証券コードを入れると、銘柄名とセクターが自動で入ります。";
       } catch (e) {
         masterWhy = "銘柄名の自動入力は、まだ使えません（手では入れられます）。原因：" + e.message;
         box.className = "note ng"; box.textContent = masterWhy;
@@ -1127,7 +1221,7 @@ const ED = (() => {
   const normCode = v => (v || "").normalize("NFKC").replace(/[\s\u200b-\u200f\u202a-\u202e\u2060\ufeff]/g, "").toUpperCase().replace(/\.T$/, "").replace(/^([0-9][0-9A-Z]{3})0$/, "$1");
   // 一覧に無いときの説明。コードの間違いか、一覧の側の問題かを見分けられるようにする
   function whyNoHit(code, full) {
-    if (!code) return "この行の「コード」の欄が空です。証券コード（4桁）を入れると、銘柄名とセクターが入ります。銘柄名からコードを探すことはできません。";
+    if (!code) return "「証券コード」の欄が空です。証券コード（4桁）を入れると、銘柄名とセクターが入ります。銘柄名からコードを探すことはできません。";
     if (!full) return `「${code}」は証券コードの形ではありません（${code.length}文字）。4桁の数字か英数字（例：7203、130A）を入れてください。`;
     const cs = rows.map(r => normCode(r["コード"])).filter(c => /^[0-9A-Z]{4}$/.test(c)), n = cs.filter(c => master.has(c)).length;
     return `「${code}」は銘柄の一覧にありません。コードを確かめてください。コードが正しければ、銘柄名とセクターを手で入れてください（一覧は約12週間前のもので、その後に上場した銘柄や、コードが変わった銘柄は入っていません）。\n参考：一覧は${master.size}件。この表の${cs.length}銘柄のうち、${n}銘柄は一覧にあります。`;
@@ -1135,12 +1229,13 @@ const ED = (() => {
   // 同じ業種の銘柄をすでに持っていれば、そこで使っているセクター名に合わせる（円グラフで別々に分かれないように）
   function sectorName(hit, self) {
     const n = {};
-    rows.forEach(r => { if (r !== self && r["セクター"] && master.get(normCode(r["コード"]))?.sector === hit.sector) n[r["セクター"]] = (n[r["セクター"]] || 0) + 1; });
+    rows.forEach(r => { if (r !== self && r !== pop?.row && r["セクター"] && master.get(normCode(r["コード"]))?.sector === hit.sector) n[r["セクター"]] = (n[r["セクター"]] || 0) + 1; });
     return Object.keys(n).sort((a, b) => n[b] - n[a])[0] || hit.sector;
   }
   // 書き換えるのは、空の欄と、前に自動で入れたままの欄。
   // 別の銘柄のコードに変えたとき（前の名前は合わなくなる）と、「自動入力」を押したとき（force）は、手で入れた値も書き換える。
-  async function autofill(r, tr, force = false) {
+  // box は、入力欄が入っている要素（一覧の行を直接直すときは null）
+  async function autofill(r, box, force = false) {
     if (force && !master) masterLoad = null;  // ボタンを押したら、もう一度読みに行く
     await loadMaster();
     if (!master) { if (force || /^[0-9A-Z]{4}$/.test(normCode(r["コード"]))) msg(masterWhy, "ng"); return; }
@@ -1151,63 +1246,111 @@ const ED = (() => {
     for (const h in val) {
       if (!over && (r[h] || "") !== "" && r[h] !== r._auto[h]) continue;
       r[h] = r._auto[h] = val[h];
-      tr.querySelector(`[data-h="${h}"]`).value = val[h];
+      if (box && pop?.draft === r) box.querySelector(`[data-h="${h}"]`).value = val[h];
     }
-    if (hit) { r._base = code; dirty = true; }
+    if (hit) r._base = code;
+    if (box && pop?.draft !== r) { if (rows.includes(r)) { dirty = true; table(); } return; }  // 待っている間に、ポップアップが閉じられた
     if (hit) msg(`${code}：${hit.name}` + (r["銘柄名"] !== hit.name ? "（銘柄名は、入力済みの「" + r["銘柄名"] + "」を残しました。違う場合は、銘柄名とセクターを直してください）" : ""), "ok");
     else if (full || force) msg(whyNoHit(code, full), "ng");
   }
 
   // 表示
-  const msg = (t, cls = "") => { const m = $("edmsg"); m.textContent = t; m.className = cls; };
-  const show = (...ids) => ["edoff", "edconn", "edimport", "edmain"].forEach(i => { $(i).style.display = ids.includes(i) ? "" : "none"; });
+  // メッセージは、ポップアップを開いている間はその中に出す
+  const msg = (t, cls = "") => { const id = $("edpop").open ? "popmsg" : $("trpop").open ? "trmsg" : "edmsg", m = $(id); m.textContent = t; m.className = id === "edmsg" ? cls : "popmsg " + cls; };
+  const show = (...ids) => { ["edoff", "edconn", "edimport", "edmain"].forEach(i => { $(i).style.display = ids.includes(i) ? "" : "none"; }); $("edsaverow").style.display = ids.includes("edmain") ? "" : "none"; };
+  // 読み込み中と保存中は、表も保存ボタンも押せなくする
+  const lock = on => { $("edmain").inert = on; $("edsave").disabled = on || !dirty; $("edstate").textContent = dirty ? "まだ保存していない変更があります" : ""; };
+  const touch = () => { dirty = true; lock(loading > 0); };
   function table() {
     const t = $("edtbl");
     $("tcodes").innerHTML = rows.map(r => `<option value="${escH(r["コード"])}">${escH(r["銘柄名"])}</option>`).join("");
-    t.innerHTML = "<thead><tr>" + HEAD.map(h => `<th>${h}</th>`).join("") + "<th></th></tr></thead><tbody></tbody>";
-    const tb = t.tBodies[0];
-    rows.forEach((r, i) => {
-      r._base ??= normCode(r["コード"]);  // 今の銘柄名が、どのコードのものか
-      const tr = document.createElement("tr");
-      tr.innerHTML = HEAD.map(h => h === "優待"
-        ? `<td style="min-width:${W[h]}px"><select data-h="${h}"><option value="">未入力</option><option>あり</option><option>なし</option></select></td>`
-        : `<td style="min-width:${W[h]}px"><input data-h="${h}" ${NUMS.includes(h) ? 'class="num" inputmode="decimal"' : ""}></td>`).join("")
-        + `<td><button class="del" title="この行を消す">削除</button></td>`;
-      tr.querySelectorAll("[data-h]").forEach(el => {
-        el.value = r[el.dataset.h] ?? "";
-        el.oninput = el.onchange = () => { r[el.dataset.h] = el.value; dirty = true; el.classList.remove("bad"); };
-      });
-      tr.querySelector('[data-h="コード"]').addEventListener("input", () => autofill(r, tr));
-      const re = document.createElement("button");
-      re.type = "button"; re.className = "re"; re.textContent = "自動入力"; re.title = "このコードの銘柄名とセクターを入れ直す";
-      re.onclick = () => autofill(r, tr, true);
-      const cc = tr.querySelector('[data-h="コード"]').parentElement; cc.classList.add("codecell"); cc.appendChild(re);
-      tr.querySelector(".del").onclick = () => { rows.splice(i, 1); dirty = true; table(); };
-      tb.appendChild(tr);
-    });
+    const text = (r, h) => NUMS.includes(h) && r[h] !== "" && Number.isFinite(+r[h]) ? (+r[h]).toLocaleString("ja-JP", { maximumFractionDigits: 4 }) : r[h] || "";
+    t.innerHTML = "<thead><tr>" + LIST.map(h => `<th class="${NUMS.includes(h) ? "num" : ""}">${h}</th>`).join("") + "</tr></thead><tbody>"
+      + (rows.map(r => "<tr>" + LIST.map(h => `<td data-h="${h}" class="${NUMS.includes(h) ? "num" : h === "銘柄名" || h === "メモ" ? "cut" : ""}">${h === "コード" ? `<button type="button" class="code" title="この銘柄を編集する">${escH(r[h] || "未入力")}</button>` : escH(text(r, h))}</td>`).join("") + "</tr>").join("")
+        || `<tr><td colspan="${LIST.length}">まだ銘柄がありません。「＋ 銘柄を追加」を押してください。</td></tr>`) + "</tbody>";
+    rows.forEach((r, i) => { r._base ??= normCode(r["コード"]); t.tBodies[0].rows[i].onclick = () => openPop(r); });  // _base は、今の銘柄名がどのコードのものか
+    lock(loading > 0);
+  }
+
+  // 1銘柄の入力を確かめる。数字・コード・支払日は、書き方もそろえる。戻り値は [項目, 直してほしいこと] の並び
+  function checkRow(r, others) {
+    const errs = [], bad = (h, t) => errs.push([h, t]), n = h => Number(r[h]);
+    r["コード"] = normCode(r["コード"]);
+    NUMS.forEach(h => { r[h] = (r[h] || "").normalize("NFKC").replace(/[,\s]/g, ""); });
+    const p = r["支払日上書き"] = (r["支払日上書き"] || "").normalize("NFKC").replace(/\s/g, "");
+    if (!/^[0-9A-Z]{4}$/.test(r["コード"])) bad("コード", "証券コード4桁（英数字）を入れてください");
+    else if (others.some(x => normCode(x["コード"]) === r["コード"])) bad("コード", "同じコードの銘柄が、もう表にあります");
+    if (!(n("株数") > 0)) bad("株数", "1以上の数字を入れてください");
+    if (r["NISA株数"] !== "" && !(n("NISA株数") >= 0 && n("NISA株数") <= n("株数"))) bad("NISA株数", "0から株数までの数字を入れてください");
+    if (!(n("取得単価") >= 0) || r["取得単価"] === "") bad("取得単価", "数字を入れてください");
+    if (p && !/^\d{1,2}:\d{1,2}(\/\d{1,2})?(;\d{1,2}:\d{1,2}(\/\d{1,2})?)*;?$/.test(p)) bad("支払日上書き", "「3:6/24;9:12/1」の形で入れてください");
+    return errs;
   }
   function check() {
-    const errs = [], seen = new Set();
-    const bad = (i, h, t) => { errs.push(`${i + 1}行目「${h}」：${t}`); const el = $("edtbl").tBodies[0].rows[i]?.querySelector(`[data-h="${h}"]`); if (el) el.classList.add("bad"); };
-    rows.forEach((r, i) => {
-      r["コード"] = normCode(r["コード"]);
-      const n = h => Number((r[h] || "").replace(/,/g, ""));
-      if (!/^[0-9A-Z]{4}$/.test(r["コード"])) bad(i, "コード", "証券コード4桁（英数字）を入れてください");
-      else if (seen.has(r["コード"])) bad(i, "コード", "同じコードが2回あります"); else seen.add(r["コード"]);
-      if (!(n("株数") > 0)) bad(i, "株数", "1以上の数字を入れてください");
-      if ((r["NISA株数"] || "") !== "" && !(n("NISA株数") >= 0 && n("NISA株数") <= n("株数"))) bad(i, "NISA株数", "0から株数までの数字を入れてください");
-      if (!(n("取得単価") >= 0) || (r["取得単価"] || "") === "") bad(i, "取得単価", "数字を入れてください");
-      const p = (r["支払日上書き"] || "").replace(/；/g, ";").replace(/\s/g, "");
-      if (p && !/^\d{1,2}:\d{1,2}(\/\d{1,2})?(;\d{1,2}:\d{1,2}(\/\d{1,2})?)*;?$/.test(p)) bad(i, "支払日上書き", "「3:6/24;9:12/1」の形で入れてください");
-      ["株数", "NISA株数", "取得単価"].forEach(h => { r[h] = (r[h] || "").replace(/,/g, "").trim(); });
-    });
-    return errs;
+    return rows.flatMap((r, i) => checkRow(r, rows.slice(0, i)).map(([h, t]) => {
+      $("edtbl").tBodies[0].rows[i]?.querySelector(`[data-h="${h}"]`)?.classList.add("bad");
+      return `${r["コード"] || i + 1 + "行目"} ${r["銘柄名"] || ""}「${h}」：${t}`;
+    }));
+  }
+
+  // 追加と編集のポップアップ。「決定」を押すまで、表の内容は変えない
+  const blank = () => Object.fromEntries(HEAD.map(h => [h, h === "NISA株数" ? "0" : ""]));
+  const popEl = h => $("popform").querySelector(`[data-h="${h}"]`);
+  const popChanged = () => HEAD.some(h => (pop.draft[h] || "") !== ((pop.row || blank())[h] || ""));
+  function openPop(row) {
+    pop = { row, draft: row ? { ...row, _auto: { ...row._auto } } : blank() };
+    $("poptitle").textContent = row ? `${row["コード"]} ${row["銘柄名"]}` : "銘柄を追加";
+    $("popsub").style.display = row ? "" : "none";
+    $("popnext").textContent = row ? "決定して次の銘柄へ" : "決定して続けて追加";
+    $("popnext").style.display = row && row === rows.at(-1) ? "none" : "";
+    $("popsec").innerHTML = [...new Set(rows.map(r => r["セクター"]).filter(Boolean))].map(x => `<option value="${escH(x)}">`).join("");
+    HEAD.forEach(h => { const el = popEl(h); el.value = pop.draft[h] ?? ""; el.classList.remove("bad"); });
+    if (!$("edpop").open) $("edpop").showModal();
+    msg(""); $("edpop").querySelector(".pb").scrollTop = 0;
+    popEl(row ? "株数" : "コード").focus({ preventScroll: true });
+  }
+  function closePop(force) {
+    if (!force && popChanged() && !confirm("入力した内容を取り消して閉じますか？")) return false;
+    pop = null; $("edpop").close(); return true;
+  }
+  // 入力した内容を表に入れる。next は、続けて次の銘柄を開くとき
+  function commit(next) {
+    const { row, draft } = pop, errs = checkRow(draft, rows.filter(r => r !== row));
+    HEAD.forEach(h => { popEl(h).value = draft[h] ?? ""; popEl(h).classList.toggle("bad", errs.some(e => e[0] === h)); });
+    if (errs.length) { popEl(errs[0][0]).focus(); return msg("直してから「決定」を押してください。\n" + errs.map(([h, t]) => `「${LABEL[h] || h}」：${t}`).join("\n"), "ng"); }
+    const changed = popChanged(), target = row || draft;
+    if (!row) rows.push(draft); else Object.assign(row, draft);
+    if (changed) dirty = true;
+    closePop(true); table();
+    const text = !changed ? "変更はありません。" : `${target["コード"]} ${target["銘柄名"]} を${row ? "直しました" : "追加しました"}。`, tail = changed ? "まだ保存していません。直し終わったら「保存して反映する」を押してください。" : "";
+    if (next) { openPop(row ? rows[rows.indexOf(row) + 1] : null); return msg(text, "ok"); }
+    msg(text + (tail && "\n" + tail), "ok");
+  }
+  function removeRow() {
+    const r = pop.row;
+    if (!confirm(`${r["コード"]} ${r["銘柄名"]} を表から消しますか？\n売った場合は、消さずに「売買・配当・分割を記録」の「売り」を使うと、売却損益が残ります。`)) return;
+    rows.splice(rows.indexOf(r), 1); dirty = true; closePop(true); table();
+    msg(`${r["コード"]} ${r["銘柄名"]} を表から消しました。\n「保存して反映する」を押すまでは、「GitHub から読み直す」で元に戻せます。`, "ok");
+  }
+  function openTrade(code = "") {
+    ["tn", "tp", "tf", "tr", "tnet", "tgross"].forEach(i => { $(i).value = ""; });
+    $("tc").value = code; $("td").value = CALC.today();
+    $("trpop").showModal(); msg(""); $(code ? "tn" : "tc").focus({ preventScroll: true });
+  }
+  const closeTrade = () => { if (["tn", "tp", "tf", "tr", "tnet", "tgross"].some(i => $(i).value !== "") && !confirm("入力した内容を取り消して閉じますか？")) return; $("trpop").close(); };
+  // 銘柄の詳細の「この銘柄を編集」
+  async function edit(code) {
+    document.querySelector('.tabs [data-tab="edit"]').click();
+    await opening;
+    if (!sha || $("edmain").style.display === "none" || $("edpop").open) return;  // 読み込めなかったときは、画面に出ている理由を見てもらう
+    const r = rows.find(r => normCode(r["コード"]) === code);
+    if (r) openPop(r); else msg(`${code} は、保有銘柄の表にありません。`, "ng");
   }
 
   // 読み込みが終わるまで、表を操作できなくする（途中で入れた内容が、読み込んだ内容で消えるのを防ぐ）
   async function load() {
-    loading++; $("edmain").inert = true;
-    try { return await loadNow(); } finally { if (!--loading) $("edmain").inert = false; }
+    loading++; lock(true);
+    try { return await loadNow(); } finally { if (!--loading) lock(false); }
   }
   async function loadNow() {
     if (!master) { masterLoad = null; loadMaster(); }
@@ -1233,7 +1376,7 @@ const ED = (() => {
     if (errs.length) { msg("直してから保存してください。\n" + errs.join("\n"), "ng"); return false; }
     if (!rows.length && !confirm("保有銘柄が0件です。このまま保存しますか？")) { msg("保存をやめました。", "ng"); return false; }
     (book.trades || []).forEach(t => { if (!t.name) t.name = rows.find(r => r["コード"] === t.code)?.["銘柄名"] || ""; });
-    $("edsave").disabled = true; $("edmain").inert = true;  // 保存中に入れた内容が、保存済みと扱われるのを防ぐ
+    lock(true);  // 保存中に入れた内容が、保存済みと扱われるのを防ぐ
     msg("暗号化して保存しています…");
     try {
       const data = { ...book, csv: toCSV(rows) }, enc = await encrypt(data, window.KABU_PASS);
@@ -1243,7 +1386,7 @@ const ED = (() => {
       msg("保存しました。GitHub が株価などを取り直しています。数分後にページを再読み込みすると反映されます。\n進み具合は、GitHub の「Actions」タブで見られます。", "ok");
       return true;
     } catch (e) { msg("保存できませんでした。" + e.message, "ng"); return false; }
-    finally { $("edsave").disabled = false; if (!loading) $("edmain").inert = false; }
+    finally { lock(loading > 0); }
   }
 
   // 保存してある保有銘柄のファイルを読むだけ（画面の表は変えない）。この端末で接続済みなら GitHub から、そうでなければ公開ページから読む
@@ -1275,7 +1418,7 @@ const ED = (() => {
       return r;
     } finally { busy = false; }
   }
-  // 「売買・配当・分割を記録する」の「表に入れる」
+  // 売買・配当・分割のポップアップの「決定」
   function addTrade() {
     if (loading) return msg("読み込んでいます。終わってから、もう一度押してください。", "ng");
     const n = id => CALC.num($(id).value.normalize("NFKC")), t = { t: $("tt").value, date: $("td").value, code: normCode($("tc").value), shares: n("tn"), price: n("tp"), fee: n("tf"), acc: $("ta").value, ratio: n("tr"), net: n("tnet"), gross: n("tgross") };
@@ -1283,15 +1426,16 @@ const ED = (() => {
     if (t.t === "div") t.name = EX.S.find(s => s.code === t.code)?.name || master?.get(t.code)?.name || "";
     if (t.t === "div" && t.net > 0 && CALC.dividends(EX.hist?.divs || [], {}, book.trades || [], TAX).some(d => d.code === t.code && Math.abs(CALC.diff(d.pay, t.date)) <= 45)
       && !confirm("同じ銘柄の近い時期の配当が、もう「記録」にあります。二重に数えないように、金額が違うときは「記録」の「金額を直す」を使ってください。\n別の配当として足しますか？")) return msg("配当を足すのをやめました。", "ng");
-    const x = CALC.applyTrade(rows, t, Object.fromEntries(HEAD.map(h => [h, h === "NISA株数" ? "0" : ""])));
+    const x = CALC.applyTrade(rows, t, blank());
     if (x.err) return msg(x.err, "ng");
-    (book.trades ||= []).push(x.rec); dirty = true; table();
+    (book.trades ||= []).push(x.rec); dirty = true; $("trpop").close(); table();
     const a = x.rec.after, b = x.rec.before, tail = "\nまだ保存していません。「保存して反映する」を押してください。";
     const text = t.t === "div" ? "配当を記録しました。" : t.t === "sell" ? `売りを記録しました。売却損益は ${pm(x.rec.pl)} 円です。` + (a ? `残りは ${fmt(+a["株数"])} 株です。` : "全部売ったので、表から行を消しました。")
       : `${t.t === "buy" ? "買い" : "分割"}を記録しました。株数 ${fmt(+(b?.["株数"] || 0))} → ${fmt(+a["株数"])}、取得単価 ${b ? fmt(+b["取得単価"], 2) : "—"} → ${fmt(+a["取得単価"], 2)} 円`;
-    ["tn", "tp", "tf", "tr", "tnet", "tgross"].forEach(i => { $(i).value = ""; });
     const done = () => msg(text + tail, "ok");
-    if (x.isNew) autofill(rows.at(-1), $("edtbl").tBodies[0].lastElementChild, true).then(() => msg(text + (rows.at(-1)?.["銘柄名"] ? "" : "\n銘柄名は自動で入りませんでした。表の「銘柄名」と「セクター」を手で入れてください。") + tail, "ok")); else done();
+    if (!x.isNew) return done();
+    const r = rows.at(-1);
+    autofill(r, null, true).then(() => { table(); msg(text + (r["銘柄名"] ? "" : "\n銘柄名は自動で入りませんでした。表の証券コードを押して、「銘柄名」と「セクター」を入れてください。") + tail, "ok"); });
   }
 
   async function open() {
@@ -1301,14 +1445,13 @@ const ED = (() => {
     if (!saved) { show("edconn"); return msg("最初に、GitHub との接続を設定してください。"); }
     try {
       await connect();
-      if ($("td").value === dayShown) $("td").value = dayShown = CALC.today();  // 開いたまま日をまたいだとき
       if (dirty) return show("edmain");
       await load();
-    } catch (e) { show("edconn", "edmain"); $("edmain").style.display = rows.length ? "" : "none"; msg(e.message, "ng"); }
+    } catch (e) { show("edconn", ...(rows.length ? ["edmain"] : [])); msg(e.message, "ng"); }
   }
 
   function init() {
-    document.querySelector('.tabs [data-tab="edit"]').addEventListener("click", open);
+    document.querySelector('.tabs [data-tab="edit"]').addEventListener("click", () => { opening = open(); });
     $("ghsave").onclick = async () => {
       const r = $("ghrepo").value.trim().replace(/^https:\/\/github\.com\//, "").replace(/\/$/, ""), t = $("ghtok").value.trim();
       if (!/^[\w.-]+\/[\w.-]+$/.test(r)) return msg("リポジトリは「アカウント名/リポジトリ名」の形で入れてください。", "ng");
@@ -1334,21 +1477,32 @@ const ED = (() => {
         "IRリンク": s.links?.ir || "" }));
       dirty = true; table(); show("edmain"); msg(`${rows.length}銘柄を作りました。支払日上書きは、日付まで入れていた分だけが入ります。確かめてから保存してください。`, "ok");
     };
-    $("edadd").onclick = () => { rows.push(Object.fromEntries(HEAD.map(h => [h, h === "NISA株数" ? "0" : ""]))); dirty = true; table();
-      $("edtbl").tBodies[0].lastElementChild.querySelector("input").focus(); };
+    $("edadd").onclick = () => openPop(null);
+    $("edtrade").onclick = () => openTrade();
+    HEAD.forEach(h => { const el = popEl(h); el.oninput = el.onchange = () => { if (pop) { pop.draft[h] = el.value; el.classList.remove("bad"); } }; });
+    popEl("コード").addEventListener("input", () => autofill(pop.draft, $("popform")));
+    $("popauto").onclick = () => autofill(pop.draft, $("popform"), true);
+    $("popform").onsubmit = e => { e.preventDefault(); commit(false); };
+    $("popnext").onclick = () => commit(true);
+    $("popdel").onclick = removeRow;
+    $("poptrade").onclick = () => { const code = pop.row["コード"]; if (closePop()) openTrade(code); };
+    $("tform").onsubmit = e => { e.preventDefault(); addTrade(); };
+    [["edpop", () => closePop()], ["trpop", closeTrade]].forEach(([id, f]) => {
+      $(id).querySelectorAll("[data-close]").forEach(b => { b.onclick = f; });
+      $(id).addEventListener("cancel", e => { e.preventDefault(); f(); });  // Esc で閉じるとき
+    });
     $("edreload").onclick = async () => { if (dirty && !confirm("直した内容を取り消して、GitHub から読み直しますか？")) return; try { await load(); } catch (e) { msg(e.message, "ng"); } };
     $("edsave").onclick = save;
-    $("tadd").onclick = addTrade;
     const kind = () => document.querySelectorAll("#tform [data-for]").forEach(l => { l.style.display = l.dataset.for.split(" ").includes($("tt").value) ? "" : "none"; });
-    $("tt").onchange = kind; kind(); $("td").value = dayShown = CALC.today();
-    $("goal").oninput = () => { book.goal = CALC.num($("goal").value.normalize("NFKC")) || 0; dirty = true; };
+    $("tt").onchange = kind; kind();
+    $("goal").oninput = () => { book.goal = CALC.num($("goal").value.normalize("NFKC")) || 0; touch(); };
     $("edcsv").onclick = () => {
       download("保有銘柄", toCSV(rows));
       msg(`${rows.length}銘柄をCSVに保存しました。` + (dirty ? "まだ「保存して反映する」を押していない変更も入っています。" : ""), "ok");
     };
-    window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+    window.addEventListener("beforeunload", e => { if (dirty || (pop && popChanged())) { e.preventDefault(); e.returnValue = ""; } });
   }
-  return { init, parseCSV, toCSV, fromCSV, encrypt, readBook, change, cell, download };
+  return { init, parseCSV, toCSV, fromCSV, encrypt, readBook, change, cell, download, edit };
 })();
 
 { const t = document.getElementById("theme"); t.value = window.THEME?.mode() || "auto"; t.onchange = () => window.THEME?.set(t.value); }
