@@ -5,12 +5,33 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>保有株管理</title>
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+// 画面の明るさ（端末に合わせる・ライト・ダーク）。表示の前に決めて、ちらつきを防ぐ
+(() => {
+  const q = matchMedia("(prefers-color-scheme: dark)"), cbs = [];
+  const mode = () => { const m = localStorage.getItem("kabu-theme"); return ["light", "dark"].includes(m) ? m : "auto"; };
+  const T = window.THEME = { mode, dark: false, on: f => cbs.push(f), set: m => { localStorage.setItem("kabu-theme", m); apply(); } };
+  function apply() {
+    T.dark = mode() === "dark" || (mode() === "auto" && q.matches);
+    document.documentElement.dataset.theme = T.dark ? "dark" : "light";
+    if (window.Chart) { Chart.defaults.color = T.dark ? "#a9b2bf" : "#667080"; Chart.defaults.borderColor = T.dark ? "#343b46" : "#e3e6ea"; }
+    cbs.forEach(f => f());
+  }
+  q.addEventListener("change", apply); apply();
+})();
+</script>
 <script src="data.js"></script>
 <script src="data.enc.js"></script>
 <style>
   :root {
     --bg: #f6f7f9; --card: #fff; --line: #e3e6ea; --text: #1f2328; --sub: #667080; --head: #fafbfc;
-    --plus: #d1242f; --minus: #0969da; --accent: #1f6feb; --div: #fff8e6;
+    --plus: #d1242f; --minus: #0969da; --accent: #1f6feb; --accent-bg: #1f6feb; --div: #fff8e6; --hover: #f3f6fb; --ok: #1a7f37; --bad: #fff5f5;
+    color-scheme: light;
+  }
+  :root[data-theme="dark"] {
+    --bg: #12151a; --card: #1b1f26; --line: #343b46; --text: #e6e9ee; --sub: #a0a9b7; --head: #222731;
+    --plus: #ff8078; --minus: #6cb0ff; --accent: #6ea8ff; --accent-bg: #2b6bdc; --div: #2b2717; --hover: #262c37; --ok: #56d364; --bad: #3b2023;
+    color-scheme: dark;
   }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
@@ -43,18 +64,18 @@
   .hold thead tr.cols th { top: 26px; }
   .hold thead th.sorted { color: var(--text); font-weight: 700; }
   .hold .stk1 { position: sticky; left: 0; z-index: 2; }
-  .hold .stk2 { position: sticky; left: 78px; z-index: 2; box-shadow: 1px 0 0 var(--line); }
+  .hold .stk2 { position: sticky; left: 82px; z-index: 2; box-shadow: 1px 0 0 var(--line); }
   .hold thead .stk1, .hold thead .stk2 { z-index: 4; }
   .hold th.l, .hold td.l { text-align: left; }
   .hold td.m { background: var(--div); min-width: 44px; }
   .hold td.m:empty { background: var(--card); }
-  .hold tbody tr { cursor: pointer; } .hold tbody tr:hover td { background: #f3f6fb; }
+  .hold tbody tr { cursor: pointer; } .hold tbody tr:hover td { background: var(--hover); }
   .hold tfoot td { font-weight: 600; background: var(--head); position: sticky; bottom: 0; z-index: 1; }
   .hold tfoot tr:first-child td { border-top: 2px solid var(--line); }
   .hold tfoot td.stk1, .hold tfoot td.stk2 { z-index: 3; }
-  .sec { display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; width: 66px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+  .sec { color: #1f2328; display: inline-block; padding: 1px 7px; border-radius: 10px; font-size: 11px; width: 66px; text-align: center; overflow: hidden; text-overflow: ellipsis; }
   .name { font-weight: 600; } .code { color: var(--sub); font-size: 11px; }
-  .nisa { display: inline-block; font-size: 10px; color: #1a7f37; border: 1px solid #b7e1c1; border-radius: 3px; padding: 0 3px; margin-left: 3px; }
+  .nisa { display: inline-block; font-size: 10px; color: var(--ok); border: 1px solid #b7e1c1; border-radius: 3px; padding: 0 3px; margin-left: 3px; }
   .tag { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); color: var(--sub); }
   .tag.yes { border-color: #f0b429; color: #8a5a00; background: #fff8e6; }
   .err { color: #b35900; font-size: 11px; }
@@ -95,7 +116,7 @@
   #lock { max-width: 360px; margin: 80px auto; background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 24px; }
   #lock h2 { font-size: 16px; margin: 0 0 12px; }
   #lock input[type=password] { width: 100%; font-size: 15px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; }
-  #lock button { margin-top: 12px; width: 100%; padding: 9px; font-size: 15px; border: none; border-radius: 6px; background: var(--accent); color: #fff; cursor: pointer; }
+  #lock button { margin-top: 12px; width: 100%; padding: 9px; font-size: 15px; border: none; border-radius: 6px; background: var(--accent-bg); color: #fff; cursor: pointer; }
   #lock label { display: block; margin-top: 10px; font-size: 13px; color: var(--sub); }
   #lockmsg { color: var(--plus); font-size: 13px; margin-top: 8px; min-height: 1em; }
   /* 保有割合（円グラフ） */
@@ -104,8 +125,8 @@
   .pie h3 { font-size: 13px; margin: 0 0 6px; text-align: center; min-height: 26px; display: flex; gap: 8px; align-items: center; justify-content: center; }
   .pie .box { position: relative; height: 230px; }
   .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
-  .seg button { border: none; background: #fff; font-size: 12px; padding: 4px 10px; cursor: pointer; color: var(--sub); }
-  .seg button.on { background: var(--accent); color: #fff; }
+  .seg button { border: none; background: var(--card); font-size: 12px; padding: 4px 10px; cursor: pointer; color: var(--sub); }
+  .seg button.on { background: var(--accent-bg); color: #fff; }
   .leg { display: flex; flex-wrap: wrap; gap: 4px 14px; justify-content: center; margin-top: 10px; font-size: 12px; }
   .leg i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; }
   #sectbl-d { margin-top: 10px; } #sectbl-d > summary { font-size: 12px; color: var(--sub); cursor: pointer; }
@@ -115,27 +136,56 @@
   table.ed { border-collapse: collapse; width: max-content; min-width: 100%; }
   .ed th { background: var(--head); color: var(--sub); font-size: 12px; font-weight: 500; padding: 6px; text-align: left; white-space: nowrap; }
   .ed td { padding: 3px 4px; border-top: 1px solid var(--line); }
-  .ed input, .ed select { font-size: 13px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 4px; width: 100%; background: #fff; }
-  .ed input.bad { border-color: var(--plus); background: #fff5f5; }
+  .ed input, .ed select { font-size: 13px; padding: 5px 6px; border: 1px solid var(--line); border-radius: 4px; width: 100%; background: var(--card); }
+  .ed input.bad { border-color: var(--plus); background: var(--bad); }
   .ed input.num { text-align: right; }
-  .ed button.del { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 4px 8px; cursor: pointer; color: var(--plus); }
+  .ed button.del { border: 1px solid var(--line); background: var(--card); border-radius: 4px; padding: 4px 8px; cursor: pointer; color: var(--plus); }
   .ed td.codecell { white-space: nowrap; } .ed td.codecell input { width: 62px; }
-  .ed button.re { border: 1px solid var(--line); background: #fff; border-radius: 4px; padding: 4px 6px; margin-left: 4px; font-size: 11px; cursor: pointer; color: var(--accent); }
+  .ed button.re { border: 1px solid var(--line); background: var(--card); border-radius: 4px; padding: 4px 6px; margin-left: 4px; font-size: 11px; cursor: pointer; color: var(--accent); }
   .note.ng { color: var(--plus); white-space: pre-wrap; }
   .btns { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
-  .btns button, .gh button { font-size: 13px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: #fff; cursor: pointer; }
-  .btns button.primary, .gh button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .btns button, .gh button { font-size: 13px; padding: 7px 14px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); cursor: pointer; }
+  .btns button.primary, .gh button.primary { background: var(--accent-bg); border-color: var(--accent); color: #fff; }
   .btns button:disabled { opacity: .5; cursor: default; }
   .gh { display: grid; grid-template-columns: max-content 1fr; gap: 8px 10px; align-items: center; max-width: 640px; }
   .gh input { font-size: 13px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; width: 100%; }
-  #edmsg { font-size: 13px; margin-top: 6px; white-space: pre-wrap; } #edmsg.ng { color: var(--plus); } #edmsg.ok { color: #1a7f37; }
+  #edmsg { font-size: 13px; margin-top: 6px; white-space: pre-wrap; } #edmsg.ng { color: var(--plus); } #edmsg.ok { color: var(--ok); }
   #edimport textarea { width: 100%; min-height: 120px; font-family: monospace; font-size: 12px; }
   #forget { float: right; font-size: 12px; background: none; border: 1px solid var(--line); border-radius: 4px; padding: 2px 8px; cursor: pointer; color: var(--sub); display: none; }
+  /* お知らせ・予定・記録 */
+  .ev { display: flex; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); line-height: 1.55; font-size: 13px; }
+  .ev:first-child { border-top: none; }
+  .ev a { color: var(--text); font-weight: 600; text-decoration: none; } .ev a:hover { text-decoration: underline; }
+  .ev .dt { min-width: 74px; font-weight: 600; } .ev .dt small { display: block; font-weight: 400; color: var(--sub); }
+  .ev .hint { color: var(--sub); font-size: 12px; } .ev .tag { margin-left: 3px; }
+  .evs { max-height: 330px; overflow-y: auto; }
+  .mk { flex: none; align-self: flex-start; min-width: 48px; text-align: center; font-size: 11px; padding: 1px 6px; border-radius: 4px; border: 1px solid var(--line); color: var(--sub); }
+  .mk.up { color: var(--plus); border-color: var(--plus); } .mk.down { color: var(--minus); border-color: var(--minus); } .mk.warn { color: #8a5a00; border-color: #f0b429; background: #fff8e6; }
+  .k.ern { background: #f1ecfd; color: #5b3cc4; }
+  .bar { height: 6px; border-radius: 3px; background: var(--line); margin: 6px 0 4px; overflow: hidden; } .bar i { display: block; height: 100%; background: var(--accent-bg); }
+  #p-rec table button { font-size: 12px; padding: 3px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--accent); cursor: pointer; }
+  #p-rec button:disabled { opacity: .5; }
+  .trade { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 10px 0; } .trade summary { font-weight: 600; cursor: pointer; }
+  .tform { display: flex; flex-wrap: wrap; gap: 10px; align-items: flex-end; margin-top: 10px; }
+  .tform label, .goal { font-size: 12px; color: var(--sub); } .tform label { display: flex; flex-direction: column; gap: 3px; }
+  .tform input, .tform select, .goal input { font-size: 14px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); width: 130px; }
+  #theme { float: right; font-size: 12px; margin-right: 8px; padding: 2px 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--card); color: var(--sub); }
+  .tabs { overflow-x: auto; } .tabs button { white-space: nowrap; }
+  @media (max-width: 860px) {
+    .tabs button { padding: 8px 10px; }
+    .hold .stk1 { left: auto; } .hold .stk2 { left: 0; } .hold .name { max-width: 116px; overflow: hidden; text-overflow: ellipsis; }
+    #theme, #forget, #order, .seg button, .btns button, .ed button.del, .ed button.re, #p-rec table button { min-height: 36px; }
+    #theme { margin-right: 14px; } header { padding: 8px 12px; }
+  }
+  :root[data-theme="dark"] .tag.yes, :root[data-theme="dark"] .mk.warn { background: #33290f; color: #f3c65a; border-color: #7a5c14; }
+  :root[data-theme="dark"] .k.rec { background: #1d3357; color: #9cc4ff; } :root[data-theme="dark"] .k.pay { background: #46242a; color: #ffa9a3; } :root[data-theme="dark"] .k.ern { background: #322a55; color: #c3b4ff; }
+  :root[data-theme="dark"] .nisa { border-color: #2e6b3c; } :root[data-theme="dark"] .err { color: #f0a35e; }
 </style>
 </head>
 <body>
 <header>
   <button id="forget" title="この端末に記憶した合言葉を消して、ロックします">ロックする</button>
+  <select id="theme" aria-label="画面の明るさ" title="画面の明るさ"><option value="auto">端末に合わせる</option><option value="light">ライト</option><option value="dark">ダーク</option></select>
   <h1>保有株管理</h1>
   <div class="upd" id="upd"></div>
 </header>
@@ -152,9 +202,14 @@
     <div class="tabs">
       <button data-tab="list" class="on">保有一覧</button>
       <button data-tab="cal">配当カレンダー</button>
+      <button data-tab="rec">記録</button>
       <button data-tab="edit">銘柄の編集</button>
     </div>
     <section class="panel on" id="p-list">
+      <div class="grid2" id="topinfo" style="display:none">
+        <div class="card"><h2>お知らせ</h2><div class="evs" id="newsbox"></div></div>
+        <div class="card"><h2>近い予定（60日以内）</h2><div class="evs" id="soonbox"></div></div>
+      </div>
       <details class="card" id="secbox" open>
         <summary>保有割合</summary>
         <div style="margin-top:8px"><span class="seg" id="unitseg"><button type="button" data-u="sector">セクター別</button><button type="button" data-u="stock">銘柄別</button></span></div>
@@ -194,8 +249,21 @@
         <div class="note">支払月は「権利確定月＋3か月」の目安です（holdings.csv の「支払日上書き」で直せます）。金額は、直近の1回あたり配当 × 株数で、税引前です。</div>
       </div>
     </section>
+    <section class="panel" id="p-rec">
+      <div class="note" id="recmsg">読み込んでいます…</div>
+      <div class="card" id="recback" style="display:none"><b>売買の記録が消えているようです。</b><div class="note">前の版の画面から保存すると、売買の記録・配当の目標・直した配当額が消えます。自動更新のときに残した控えから戻せます。株数と取得単価は変わりません。</div><div class="btns"><button class="primary" id="recrestore">控えから戻す</button></div></div>
+      <div id="recbody" style="display:none">
+        <div class="card"><h2>年ごとのまとめ</h2><div style="overflow-x:auto"><table class="plain" id="rectotal"></table></div>
+          <div class="note">記録した売買と、2026-12-23 以後に権利が付いた配当を集計しています。配当は支払日の年に入れます。NISAで買った額は、「買い」で記録した分だけの合計です（成長投資枠は年240万円まで。証券会社では受渡日の年で数えるため、年末の買いはずれることがあります）。</div></div>
+        <div class="card"><h2>受け取る配当</h2><div style="overflow:auto;max-height:420px"><table class="plain" id="recdiv"></table></div>
+          <div class="note">権利落ち日の前の日に持っていた株数から計算した金額です。実際の入金額と違うときは「金額を直す」で直せます。支払日が目安の月のものは、その月の末日に「受取済み」に変わります。ここに出ない配当だけを、「銘柄の編集」の「配当を手で足す」で足してください。</div></div>
+        <div class="card"><h2>売買の記録</h2><div style="overflow:auto;max-height:420px"><table class="plain" id="rectrade"></table></div>
+          <div class="note">売却損益は、この表の取得単価で計算した目安です。証券会社の計算とは、端数や、特定口座とNISAの分け方で違うことがあります。確定申告には、証券会社の年間取引報告書を使ってください。</div></div>
+        <div class="btns"><button id="reccsv">記録をCSVで手元に保存する</button></div>
+      </div>
+    </section>
     <section class="panel" id="p-edit">
-      <div class="note" id="edver">画面の版：2026-12-23（2）</div>
+      <div class="note" id="edver">画面の版：2026-12-23（4）</div>
       <div class="card" id="edoff" style="display:none">
         <h2>銘柄の編集</h2>
         <div class="note">この機能は、GitHub で公開している（合言葉で開く）ページでだけ使えます。手元で試すときは、holdings.csv を直してください。</div>
@@ -217,6 +285,23 @@
       </div>
       <div class="card" id="edmain" style="display:none">
         <h2>保有銘柄</h2>
+        <details class="trade" open><summary>売買・配当・分割を記録する</summary>
+          <div class="tform" id="tform">
+            <label>種類<select id="tt"><option value="buy">買い（買い増し・新規）</option><option value="sell">売り</option><option value="split">株式分割</option><option value="div">配当を手で足す</option></select></label>
+            <label>日付<input type="date" id="td"></label>
+            <label>証券コード<input id="tc" list="tcodes" autocomplete="off"></label><datalist id="tcodes"></datalist>
+            <label data-for="buy sell">株数<input id="tn" inputmode="numeric"></label>
+            <label data-for="buy sell">単価（円）<input id="tp" inputmode="decimal"></label>
+            <label data-for="buy sell">手数料（円・任意）<input id="tf" inputmode="decimal"></label>
+            <label data-for="buy sell">口座<select id="ta"><option value="toku">特定</option><option value="nisa">NISA</option></select></label>
+            <label data-for="split">1株が何株に<input id="tr" inputmode="decimal" placeholder="例：3"></label>
+            <label data-for="div">受取額（税引後）<input id="tnet" inputmode="numeric"></label>
+            <label data-for="div">税引前（任意）<input id="tgross" inputmode="numeric"></label>
+            <div class="btns" style="margin:0"><button id="tadd">表に入れる</button></div>
+          </div>
+          <div class="note">買いは、平均の取得単価を自動で計算します。売りは、株数を減らして売却損益を残します。「表に入れる」の後に、下の「保存して反映する」を押すと保存されます。持っている銘柄を最初に登録するときは、「行を追加」を使ってください。</div>
+        </details>
+        <div class="goal">配当の目標（税引後・年間・円）　<input id="goal" inputmode="numeric" placeholder="例：300000"></div>
         <div class="note" id="edauto"></div>
         <div class="ed-wrap"><table class="ed" id="edtbl"></table></div>
         <div class="btns">
@@ -266,7 +351,7 @@ function boot() {
   const main = document.querySelector("main"), lock = document.getElementById("lock"), msg = document.getElementById("lockmsg");
   const forget = document.getElementById("forget");
   main.style.display = "none";
-  forget.onclick = () => { localStorage.removeItem(PASS_KEY); location.reload(); };
+  forget.onclick = () => { if (!confirm("この端末に記憶した合言葉を消して、ロックしますか？")) return; localStorage.removeItem(PASS_KEY); location.reload(); };
   const open = async (pass, remember) => {
     try {
       const data = await decryptData(E, pass);
@@ -299,7 +384,9 @@ const sumBy = (arr, f) => arr.reduce((a, x) => a + (f(x) || 0), 0);
 const suspicious = s => s.forecastFromYahoo && s.forecastPS != null && s.annualPS != null && s.forecastPS < s.annualPS * 0.75;
 
 // ---- 保有割合（円グラフ3つと表。セクター別と銘柄別を切り替える） ----
-const PIE_COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"], PIE_REST = "#b4bac2";
+const PIE_LIGHT = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac", "#008a17", "#6a4ce2", "#ec4647"], PIE_DARK = ["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b", "#0aac23", "#9887ef", "#eb6263"];
+const tc = (light, dark) => window.THEME?.dark ? dark : light;  // 画面の明るさに合わせて色を選ぶ
+const onTheme = f => window.THEME?.on(f);
 function drawSectors(S) {
   const box = document.getElementById("secbox");
   if (!S.length) { box.style.display = "none"; return; }
@@ -309,9 +396,11 @@ function drawSectors(S) {
   btns.forEach(b => b.onclick = () => { unit = b.dataset.u; localStorage.setItem("kabu-pieunit", unit); draw(); });
   box.open = localStorage.getItem("kabu-secbox") !== "0";
   box.addEventListener("toggle", () => localStorage.setItem("kabu-secbox", box.open ? "1" : "0"));
+  onTheme(draw);
   draw();
 }
 function drawPies(S, unit) {
+  const PIE_COLORS = tc(PIE_LIGHT, PIE_DARK), PIE_REST = tc("#b4bac2", "#5d6675");
   const byStock = unit === "stock", word = byStock ? "銘柄" : "セクター";
   const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const KEYS = { value: s => s.value, cost: s => s.costTotal, gross: s => s.annualGross, net: s => s.annualNet };
@@ -347,7 +436,7 @@ function drawPies(S, unit) {
       if (!sum || !d[i]) return;
       const mid = (arc.startAngle + arc.endAngle) / 2, r = arc.outerRadius * 0.66, x = arc.x + Math.cos(mid) * r, y = arc.y + Math.sin(mid) * r;
       const n = parts[i].name.replace(/（.*/, "");
-      c.fillStyle = ["#257de0", "#008a17", "#6a4ce2", "#ec4647"].includes(parts[i].color) ? "#fff" : "#0b0b0b";
+      c.fillStyle = ["#257de0", "#008a17", "#6a4ce2", "#ec4647"].includes(parts[i].color) || (parts[i].color === PIE_REST && window.THEME?.dark) ? "#fff" : "#0b0b0b";
       const label = n.length > 6 ? n.slice(0, 5) + "…" : n, rate = pct(d[i] / sum, 1, false);
       // 文字の四角の4つの角が、すべてその部分の中に入っているか
       const fits = (w, h) => [[-w, -h], [w, -h], [-w, h], [w, h]].every(([dx, dy]) => {
@@ -364,7 +453,7 @@ function drawPies(S, unit) {
   ["pieValue", "pieCost", "pieDiv"].forEach(id => Chart.getChart(id)?.destroy());  // 切り替えのときは描き直す
   const pie = (id, k) => new Chart(document.getElementById(id), {
     type: "pie", plugins: [inner],
-    data: { labels: parts.map(o => o.name), datasets: [{ data: parts.map(o => o[k]), backgroundColor: parts.map(o => o.color), borderColor: "#fff", borderWidth: 2 }] },
+    data: { labels: parts.map(o => o.name), datasets: [{ data: parts.map(o => o[k]), backgroundColor: parts.map(o => o.color), borderColor: tc("#fff", "#1b1f26"), borderWidth: 2 }] },
     options: { responsive: true, maintainAspectRatio: false, animation: false, plugins: { legend: { display: false }, tooltip: { callbacks: {
       label: t => { const sum = t.dataset.data.reduce((a, b) => a + b, 0); return ` ${fmt(t.raw)} 円（${pct(sum ? t.raw / sum : null, 1, false)}）`; } } } } }
   });
@@ -374,6 +463,271 @@ function drawPies(S, unit) {
   const mark = () => btns.forEach(b => { b.classList.toggle("on", b.dataset.d === mode); b.setAttribute("aria-pressed", b.dataset.d === mode); });
   btns.forEach(b => b.onclick = () => { mode = b.dataset.d; localStorage.setItem("kabu-divpie", mode); pd.data.datasets[0].data = parts.map(o => o[mode]); pd.update(); mark(); });
   mark();
+}
+
+// ---- 計算だけの部分（日付・予定・お知らせ・売買。画面には触らない） ----
+const CALC = (() => {
+  const START = "2026-12-23";  // 記録を始めた日（history.py の START と同じ）
+  const utc = (y, m, d) => new Date(Date.UTC(y, m - 1, d)), iso = d => d.toISOString().slice(0, 10), D = s => new Date(s + "T00:00:00Z");
+  const shift = (s, n) => iso(new Date(D(s).getTime() + n * 864e5)), diff = (a, b) => Math.round((D(a) - D(b)) / 864e5);
+  const today = () => iso(new Date(Date.now() + 9 * 36e5));  // 日本時間の今日
+  const monthEnd = (y, m) => iso(utc(y, m + 1, 0));
+
+  // 日本の祝日（振替休日・国民の休日も）
+  const memo = {};
+  function holidays(y) {
+    if (memo[y]) return memo[y];
+    const h = new Set([[1, 1], [2, 11], [2, 23], [4, 29], [5, 3], [5, 4], [5, 5], [8, 11], [11, 3], [11, 23],
+      [3, Math.floor(20.8431 + 0.242194 * (y - 1980)) - Math.floor((y - 1980) / 4)],
+      [9, Math.floor(23.2488 + 0.242194 * (y - 1980)) - Math.floor((y - 1980) / 4)]].map(([m, d]) => iso(utc(y, m, d))));
+    [[1, 2], [7, 3], [9, 3], [10, 2]].forEach(([m, n]) => { const w = utc(y, m, 1).getUTCDay(); h.add(iso(utc(y, m, 1 + (8 - w) % 7 + (n - 1) * 7))); });
+    [...h].sort().forEach(s => { if (D(s).getUTCDay() === 0) { let t = s; do t = shift(t, 1); while (h.has(t)); h.add(t); } });
+    [...h].forEach(s => { const mid = shift(s, 1); if (!h.has(mid) && h.has(shift(s, 2)) && D(mid).getUTCDay() !== 0) h.add(mid); });
+    return memo[y] = h;
+  }
+  // 東証が開いている日か（土日・祝日・12/31〜1/3 は休み）
+  const isBiz = s => { const w = D(s).getUTCDay(), md = s.slice(5); return w !== 0 && w !== 6 && !holidays(+s.slice(0, 4)).has(s) && !["12-31", "01-01", "01-02", "01-03"].includes(md); };
+  const prevBiz = s => { do s = shift(s, -1); while (!isBiz(s)); return s; };
+  // 権利確定日が月末の銘柄の、権利付き最終日（2営業日前）と権利落ち日（1営業日前）
+  function monthEndRights(y, m) { let last = monthEnd(y, m); if (!isBiz(last)) last = prevBiz(last); const ex = prevBiz(last); return { last, ex, rights: prevBiz(ex) }; }
+
+  // 今日から days 日先までの予定（権利付き最終日・配当の支払い・決算発表）
+  function upcoming(S, now, days) {
+    const end = shift(now, days), y0 = +now.slice(0, 4), out = [];
+    const push = (date, kind, approx, s, amt) => out.push({ date, kind, approx, code: s.code, name: s.name, amt, yutai: (s.yutai || {}).has === "あり" });
+    S.forEach(s => {
+      const dv = s.dividends || {};
+      (dv.schedule || []).forEach(e => {
+        const m = e.recordMonth, amt = (e.perShare || 0) * s.shares;
+        const past = (dv.events || []).filter(x => +x.date.slice(5, 7) === m).at(-1)?.date;
+        const atEnd = !past || Math.abs(diff(past, monthEndRights(+past.slice(0, 4), m).ex)) <= 1;
+        for (const y of [y0 - 1, y0, y0 + 1]) {
+          const ym = `${y}-${String(m).padStart(2, "0")}`;
+          let rights, approx = false;
+          if (atEnd) rights = monthEndRights(y, m).rights;
+          else if (s.nextExDate?.startsWith(ym)) rights = prevBiz(s.nextExDate);
+          else { rights = prevBiz(iso(utc(y, m, +past.slice(8)))); approx = true; }
+          if (rights >= now && rights <= end) push(rights, "rights", approx, s, amt);
+          const py = y + (e.payMonth < m ? 1 : 0);
+          if (e.payDay) { const p = iso(utc(py, e.payMonth, e.payDay)); if (p >= now && p <= end) push(p, "pay", false, s, amt); }
+          else { const p = monthEnd(py, e.payMonth); if (p >= now && p.slice(0, 7) <= end.slice(0, 7)) push(p, "pay", true, s, amt); }
+        }
+      });
+      if (s.nextEarnings && s.nextEarnings >= now && s.nextEarnings <= end) push(s.nextEarnings, "earn", !!s.earningsEstimated, s, 0);
+    });
+    const g = {};
+    out.forEach(o => { const k = [o.date, o.kind, o.approx].join("|"); (g[k] ||= { date: o.date, kind: o.kind, approx: o.approx, items: [], amt: 0 }).items.push(o); g[k].amt += o.amt; });
+    return Object.values(g).sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : a.kind < b.kind ? -1 : 1);
+  }
+
+  // お知らせ（分割・予想配当の変化・実際の配当の増減・大きな値動き・52週の高値と安値）
+  const n2 = v => (+v).toLocaleString("ja-JP", { maximumFractionDigits: 2 });
+  function notices(S, news, trades, now) {
+    const out = [], add = (rank, s, mark, text) => out.push({ rank, code: s.code, name: s.name, mark, text });
+    S.forEach(s => {
+      (s.splits || []).forEach(x => {
+        if (x.date < START || trades.some(t => t.t === "split" && t.code === s.code && Math.abs(diff(t.date, x.date)) <= 14)) return;
+        add(0, s, "分割", `${x.date} に株式分割がありました（1株が${n2(x.ratio)}株）。「銘柄の編集」の「株式分割」で記録すると、株数と取得単価が直ります。`);
+      });
+      news.filter(x => x.code === s.code && x.d >= shift(now, -45)).forEach(x => {
+        const split = (s.splits || []).length > 0;
+        add(1, s, x.to > x.from ? "増配" : "減配", `会社の予想配当が ${n2(x.from)}円 → ${n2(x.to)}円${x.newFy ? "（新しい期の予想）" : ""}${split ? "。株式分割の影響の可能性があります" : ""}`);
+      });
+      const ev = (s.dividends || {}).events || [], e = ev.at(-1);
+      if (e && e.date >= shift(now, -45) && e.date <= now) {
+        const p = ev.find(x => { const d = diff(e.date, x.date); return d >= 330 && d <= 400; });
+        if (p && Math.abs(p.amount - e.amount) > 0.001) add(1, s, e.amount > p.amount ? "増配" : "減配", `今回の配当 ${n2(e.amount)}円（前の年の同じ時期は ${n2(p.amount)}円）`);
+      }
+      const day = s.price != null && s.prevClose ? s.price / s.prevClose - 1 : 0, mon = s.price != null && s.monthAgoClose ? s.price / s.monthAgoClose - 1 : 0;
+      const p1 = v => (v > 0 ? "+" : "") + (v * 100).toFixed(1) + "%";
+      if (Math.abs(day) >= 0.05) add(2, s, day > 0 ? "急騰" : "急落", `前日比 ${p1(day)}`);
+      else if (Math.abs(mon) >= 0.15) add(3, s, mon > 0 ? "上昇" : "下落", `1か月で ${p1(mon)}`);
+      if (s.price != null && s.high52 && s.price >= s.high52 * 0.99) add(4, s, "高値圏", `この1年の高値（${n2(s.high52)}円）の近くです`);
+      else if (s.price != null && s.low52 && s.price <= s.low52 * 1.01) add(4, s, "安値圏", `この1年の安値（${n2(s.low52)}円）の近くです`);
+    });
+    return out.sort((a, b) => a.rank - b.rank);
+  }
+
+  // ---- 売買の記録 ----
+  const NUM3 = ["株数", "NISA株数", "取得単価"], num = v => Number(String(v ?? "").replace(/,/g, "")) || 0;
+  const pick3 = r => Object.fromEntries(NUM3.map(k => [k, String(num(r[k]))]));
+  const round2 = v => Math.round(v * 100) / 100;
+  // 売買を1件、保有銘柄の表に当てはめる。rows を書き換え、記録に残す内容を返す（入力がおかしければ err）
+  function applyTrade(rows, t, blank) {
+    const i = rows.findIndex(r => r["コード"] === t.code), r = rows[i], n = t.shares;
+    const err = m => ({ err: m });
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(t.date || "") || t.date > today()) return err("日付は、今日か、それより前の日を入れてください。");
+    if (!/^[0-9A-Z]{4}$/.test(t.code)) return err("証券コード（4桁）を入れてください。");
+    const rec = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: t.t, date: t.date, code: t.code, name: r?.["銘柄名"] || t.name || "" };
+    if (t.t === "div") {
+      if (!(t.net > 0)) return err("受け取った金額（税引後）を入れてください。");
+      if (t.gross && t.gross < t.net) return err("税引前の金額が、税引後より小さくなっています。");
+      return { rec: { ...rec, net: t.net, gross: t.gross || t.net } };
+    }
+    if (t.t !== "buy" && !r) return err(`${t.code} は、保有銘柄の表にありません。`);
+    const S = num(r?.["株数"]), N = num(r?.["NISA株数"]), C = num(r?.["取得単価"]);
+    if (t.t === "split") {
+      if (!(t.ratio > 0) || t.ratio === 1) return err("1株が何株になったかを入れてください（例：1株が3株なら 3）。");
+      if (Math.floor(S * t.ratio + 1e-9) < 1) return err("株数が0になります。比率を確かめてください。");
+      const before = pick3(r);
+      r["株数"] = String(Math.floor(S * t.ratio + 1e-9)); r["NISA株数"] = String(Math.floor(N * t.ratio + 1e-9)); r["取得単価"] = String(round2(C / t.ratio));
+      return { rec: { ...rec, ratio: t.ratio, before, after: pick3(r) } };
+    }
+    if (!Number.isInteger(n) || n <= 0) return err("株数は、1以上の整数で入れてください。");
+    if (!(t.price > 0)) return err("単価を入れてください。");
+    const fee = t.fee > 0 ? t.fee : 0, nisa = t.acc === "nisa";
+    Object.assign(rec, { shares: n, price: t.price, fee, acc: nisa ? "nisa" : "toku" });
+    if (t.t === "buy") {
+      const before = r ? pick3(r) : null, row = r || { ...blank, "コード": t.code, "銘柄名": t.name || "" };
+      row["取得単価"] = String(round2((S * C + n * t.price + fee) / (S + n)));
+      row["株数"] = String(S + n); row["NISA株数"] = String(N + (nisa ? n : 0));
+      if (!r) rows.push(row);
+      return { rec: { ...rec, before, after: pick3(row) }, isNew: !r };
+    }
+    if (n > S) return err(`持っている株数（${S}株）より多くなっています。`);
+    if (nisa && n > N) return err(`NISAで持っている株数（${N}株）より多くなっています。`);
+    if (!nisa && n > S - N) return err(`特定口座で持っている株数（${S - N}株）より多くなっています。口座を確かめてください。`);
+    const full = Object.fromEntries(Object.keys(blank).map(k => [k, r[k] ?? ""])), before = S === n ? full : pick3(r);
+    r["株数"] = String(S - n); r["NISA株数"] = String(N - (nisa ? n : 0));
+    const after = S === n ? null : pick3(r);
+    if (S === n) rows.splice(i, 1);
+    return { rec: { ...rec, cost: C, pl: Math.round(n * (t.price - C) - fee), before, after } };
+  }
+  // 記録を1件取り消す。表の株数と取得単価が、その記録の直後のままなら、記録の前に戻す
+  function undoTrade(rows, trades, id) {
+    const t = trades.find(x => x.id === id), k = trades.indexOf(t);
+    if (!t) return { err: "記録が見つかりません。" };
+    trades.splice(k, 1);
+    if (t.t === "div") return { restored: true };
+    const i = rows.findIndex(r => r["コード"] === t.code), r = rows[i];
+    const same = t.after ? !!r && NUM3.every(h => num(r[h]) === num(t.after[h])) : !r;
+    if (!same || trades.slice(k).some(x => x.code === t.code && x.t !== "div")) return { restored: false };
+    if (!t.before) rows.splice(i, 1);
+    else if (r) Object.assign(r, pick3(t.before));
+    else rows.push({ ...t.before });
+    return { restored: true };
+  }
+
+  // 受け取る配当の1件ごとの金額と支払日。fix は「金額を直す」で入れた税引後の額
+  function dividends(divs, fix, trades, tax) {
+    const auto = divs.map(d => {
+      const key = d.code + "|" + d.ex, y = +d.ex.slice(0, 4) + (d.pm < +d.ex.slice(5, 7) ? 1 : 0);
+      let gross = d.per * d.sh, net = d.per * (d.ni + (d.sh - d.ni) * (1 - tax));
+      const fixed = fix[key] != null;
+      if (fixed) { gross = net ? gross * fix[key] / net : 0; net = fix[key]; }
+      return { key, ex: d.ex, code: d.code, name: d.name, sh: d.sh, pay: d.pd ? iso(utc(y, d.pm, d.pd)) : monthEnd(y, d.pm), approx: !d.pd, gross: Math.round(gross), net: Math.round(net), fixed };
+    });
+    const hand = trades.filter(t => t.t === "div").map(t => ({ id: t.id, code: t.code, name: t.name, pay: t.date, approx: false, gross: t.gross, net: t.net, hand: true }));
+    return [...auto, ...hand].sort((a, b) => a.pay < b.pay ? 1 : a.pay > b.pay ? -1 : 0);
+  }
+  function yearly(trades, dv, now) {
+    const Y = {}, of = d => Y[d.slice(0, 4)] ||= { pl: 0, gross: 0, net: 0, planNet: 0, nisaBuy: 0, sells: 0 };
+    of(now);
+    trades.forEach(t => { if (t.t === "sell") { of(t.date).pl += t.pl; of(t.date).sells++; } if (t.t === "buy" && t.acc === "nisa") of(t.date).nisaBuy += t.shares * t.price; });
+    dv.forEach(d => { const o = of(d.pay); if (d.pay <= now) { o.gross += d.gross; o.net += d.net; } else o.planNet += d.net; });
+    return Object.entries(Y).sort((a, b) => b[0] - a[0]).map(([y, o]) => ({ y, ...o }));
+  }
+  return { START, today, shift, diff, holidays, isBiz, monthEndRights, upcoming, notices, applyTrade, undoTrade, dividends, yearly, num };
+})();
+
+// ---- お知らせ・近い予定・配当の目標・記録（history.enc.json と、保有銘柄のファイルに入れた売買の記録を使う） ----
+const escH = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const EX = { S: [], T: {}, hist: null, book: null, ready: false };
+let histLoad = null;
+// 毎日の記録を読む。まだ無ければ null
+const loadHist = () => histLoad ||= (async () => {
+  const r = await fetch("history.enc.json", { cache: "no-cache" });
+  if (r.status === 404) return null;
+  if (!r.ok) throw new Error("応答 " + r.status);
+  return decryptData(await r.json(), window.KABU_PASS);
+})();
+function setBook(b) {
+  EX.book = b;
+  try { window.KABU_MEMO = Object.fromEntries(ED.fromCSV(b.csv).map(r => [r["コード"], r["メモ"]])); } catch (e) { window.KABU_MEMO = {}; }
+  drawExtras();
+}
+async function loadExtras(S, T) {
+  Object.assign(EX, { S, T });
+  drawExtras();
+  if (!window.KABU_PASS) return;
+  EX.hist = await loadHist().catch(() => null);
+  const b = await ED.readBook().catch(() => null);
+  EX.ready = true;
+  if (b) setBook(b); else drawExtras();
+}
+function drawExtras() { drawTopInfo(); drawGoal(); drawRecords(); }
+
+const WD = "日月火水木金土";
+const mdw = s => { const d = new Date(s + "T00:00:00Z"); return `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${WD[d.getUTCDay()]})`; };
+function drawTopInfo() {
+  const $ = id => document.getElementById(id), S = EX.S, now = CALC.today();
+  $("topinfo").style.display = S.length ? "" : "none";
+  if (!S.length) return;
+  const N = CALC.notices(S, EX.hist?.news || [], EX.book?.trades || [], now);
+  const good = ["増配", "急騰", "上昇", "高値圏"], bad = ["減配", "急落", "下落", "安値圏"];
+  $("newsbox").innerHTML = N.map(n => `<div class="ev"><span class="mk ${good.includes(n.mark) ? "up" : bad.includes(n.mark) ? "down" : "warn"}">${n.mark}</span><div><a href="#/stock/${n.code}">${escH(n.name)}</a><div>${escH(n.text)}</div></div></div>`).join("")
+    || '<div class="note">今のところ、大きな変化はありません。</div>';
+  const KIND = { rights: ["権利付き最終日", "rec", "この日の取引終了まで持っていると、配当や優待の権利が付きます"], pay: ["配当の支払い", "pay", ""], earn: ["決算発表の予定", "ern", ""] };
+  $("soonbox").innerHTML = CALC.upcoming(S, now, 60).map(g => {
+    const [label, cls, help] = KIND[g.kind], left = CALC.diff(g.date, now);
+    const day = g.kind === "pay" && g.approx ? `${+g.date.slice(5, 7)}月ごろ` : mdw(g.date) + (g.approx ? "ごろ" : "");
+    const names = g.items.map(i => `<a href="#/stock/${i.code}">${escH(i.name)}</a>${g.kind === "rights" && i.yutai ? '<span class="tag yes">優待</span>' : ""}`).join("、");
+    return `<div class="ev"><div class="dt">${day}<small>${g.kind === "pay" && g.approx ? "目安" : left === 0 ? "今日" : `あと${left}日`}</small></div><div><span class="k ${cls}">${label}</span>${g.amt && g.kind === "pay" ? `<b>${fmt(g.amt)} 円</b>（税引前の見込み）` : ""}<div>${names}</div>${help ? `<div class="hint">${help}</div>` : ""}</div></div>`;
+  }).join("") || '<div class="note">60日以内の予定はありません。</div>';
+}
+
+function drawGoal() {
+  const goal = CALC.num(EX.book?.goal), box = document.getElementById("kpis"), net = EX.T.net || 0;
+  document.getElementById("kpigoal")?.remove();
+  if (!(goal > 0)) return;
+  const el = document.createElement("div"), rate = net / goal;
+  el.className = "kpi"; el.id = "kpigoal";
+  el.innerHTML = `<div class="l">配当の目標（税引後・年間）</div><div class="v">${pct(rate, 1, false)}</div><div class="bar"><i style="width:${Math.min(100, rate * 100)}%"></i></div><div class="s">目標 ${fmt(goal)} 円　${net >= goal ? "達成しています" : "あと " + fmt(goal - net) + " 円"}</div>`;
+  box.appendChild(el);
+}
+
+function drawRecords() {
+  const $ = id => document.getElementById(id), b = EX.book, now = CALC.today();
+  $("recbody").style.display = b ? "" : "none";
+  if (!b) { $("recmsg").textContent = !window.KABU_PASS ? "この機能は、GitHub で公開している（合言葉で開く）ページでだけ使えます。" : EX.ready ? "保有銘柄のファイルを読めませんでした。「銘柄の編集」で GitHub との接続を確かめてください。" : "読み込んでいます…"; return; }
+  if ($("recmsg").textContent === "読み込んでいます…") $("recmsg").textContent = "";
+  const tr = b.trades || [], dv = CALC.dividends(EX.hist?.divs || [], b.divfix || {}, tr, TAX);
+  $("rectotal").innerHTML = `<thead><tr><th class="l">年</th><th>売却損益（税引前）</th><th>受け取った配当（税引前）</th><th>受け取った配当（税引後）</th><th>これから受け取る配当（税引後）</th><th>売却損益＋配当（税引前）</th><th>NISAで買った額</th></tr></thead><tbody>`
+    + CALC.yearly(tr, dv, now).map(y => `<tr><td class="l">${y.y}年</td><td class="${sign(y.pl)}">${y.sells ? pm(y.pl) : "—"}</td><td>${fmt(y.gross)}</td><td>${fmt(y.net)}</td><td>${fmt(y.planNet)}</td><td class="${sign(y.pl + y.gross)}">${pm(y.pl + y.gross)}</td><td>${fmt(y.nisaBuy)}</td></tr>`).join("") + "</tbody>";
+  $("recdiv").innerHTML = `<thead><tr><th class="l">支払日</th><th class="l">銘柄</th><th>株数</th><th>税引前</th><th>税引後</th><th class="l">状態</th><th></th></tr></thead><tbody>`
+    + (dv.map(d => `<tr><td class="l">${d.approx ? d.pay.slice(0, 7).replace("-", "年") + "月ごろ" : d.pay}</td><td class="l">${escH(d.name || d.code)}</td><td>${d.sh ? fmt(d.sh) : ""}</td><td>${fmt(d.gross)}</td><td>${fmt(d.net)}</td><td class="l">${d.pay <= now ? "受取済み" : "予定"}${d.hand ? "・手入力" : d.fixed ? "・金額を直した" : ""}</td><td>${d.hand ? `<button data-undo="${d.id}">取り消す</button>` : `<button data-fix="${d.key}" data-net="${d.net}">金額を直す</button>`}</td></tr>`).join("") || '<tr><td class="l" colspan="7">まだありません。権利落ち日が来ると、自動で1件ずつ増えます。</td></tr>') + "</tbody>";
+  const NAME = { buy: "買い", sell: "売り", split: "分割" };
+  $("rectrade").innerHTML = `<thead><tr><th class="l">日付</th><th class="l">種類</th><th class="l">銘柄</th><th>株数</th><th>単価</th><th class="l">口座</th><th>売却損益</th><th></th></tr></thead><tbody>`
+    + (tr.filter(t => t.t !== "div").map((t, i) => [t, i]).sort((a, c) => a[0].date < c[0].date ? 1 : a[0].date > c[0].date ? -1 : c[1] - a[1]).map(([t]) => `<tr><td class="l">${t.date}</td><td class="l">${NAME[t.t]}</td><td class="l">${escH(t.name || t.code)}</td><td>${t.t === "split" ? `1株→${fmt(t.ratio, t.ratio % 1 ? 2 : 0)}株` : fmt(t.shares)}</td><td>${t.price ? fmt(t.price, t.price % 1 ? 1 : 0) : ""}</td><td class="l">${t.acc ? (t.acc === "nisa" ? "NISA" : "特定") : ""}</td><td class="${sign(t.pl)}">${t.t === "sell" ? pm(t.pl) : ""}</td><td><button data-undo="${t.id}">取り消す</button></td></tr>`).join("") || '<tr><td class="l" colspan="8">まだありません。「銘柄の編集」の「売買・配当・分割を記録する」から入れます。</td></tr>') + "</tbody>";
+
+  const run = async (fn, done) => {
+    const m = $("recmsg"), all = document.querySelectorAll("#p-rec button");
+    m.className = "note"; m.textContent = "保存しています…"; all.forEach(x => x.disabled = true);
+    try { const r = await ED.change(fn); m.textContent = done(r); }
+    catch (e) { m.className = "note ng"; m.textContent = e.message; }
+    finally { document.querySelectorAll("#p-rec button").forEach(x => x.disabled = false); }
+  };
+  const bk = EX.hist?.bk, KEYS = ["trades", "goal", "divfix"], lost = !!bk && !KEYS.some(k => k in b) && (bk.trades?.length || bk.goal || Object.keys(bk.divfix || {}).length);
+  $("recback").style.display = lost ? "" : "none";
+  $("recrestore").onclick = () => run(({ book }) => { KEYS.forEach(k => { if (k in bk && !(k in book)) book[k] = JSON.parse(JSON.stringify(bk[k])); }); }, () => "控えから戻しました。");
+  document.querySelectorAll("#p-rec [data-undo]").forEach(x => x.onclick = () => {
+    if (!confirm("この記録を取り消しますか？")) return;
+    run(({ rows, book }) => { const r = CALC.undoTrade(rows, book.trades || [], x.dataset.undo); if (r.err) throw new Error(r.err); return r; },
+      r => r.restored ? "取り消しました。" : "記録だけを取り消しました。その後に株数や取得単価が変わっているため、表は変えていません。「銘柄の編集」で、株数と取得単価を確かめてください。");
+  });
+  document.querySelectorAll("#p-rec [data-fix]").forEach(x => x.onclick = () => {
+    const v = prompt("実際に受け取った金額（税引後・円）を入れてください。\n受け取っていないときは 0、計算した金額に戻すときは空欄にします。", x.dataset.net);
+    if (v == null) return;
+    const s = v.normalize("NFKC").replace(/[,\s円]/g, "");
+    if (s !== "" && !/^\d+$/.test(s)) { $("recmsg").className = "note ng"; $("recmsg").textContent = "金額は、0以上の整数で入れてください。"; return; }
+    run(({ book }) => { book.divfix ||= {}; if (s === "") delete book.divfix[x.dataset.fix]; else book.divfix[x.dataset.fix] = +s; }, () => "金額を直しました。");
+  });
+  $("reccsv").onclick = () => {
+    const q = v => ED.cell(String(v ?? "")), L = [["種類", "日付", "コード", "銘柄", "株数", "単価", "手数料", "口座", "売ったときの取得単価", "売却損益", "配当（税引前）", "配当（税引後）"]];
+    tr.filter(t => t.t !== "div").forEach(t => L.push([NAME[t.t], t.date, t.code, t.name, t.t === "split" ? "" : t.shares, t.t === "split" ? `1株→${t.ratio}株` : t.price, t.fee, t.acc ? (t.acc === "nisa" ? "NISA" : "特定") : "", t.cost, t.pl, "", ""]));
+    dv.forEach(d => L.push([d.pay <= now ? "配当" : "配当（予定）", d.pay, d.code, d.name, d.sh, "", "", "", "", "", d.gross, d.net]));
+    ED.download("売買と配当の記録", L.map(r => r.map(q).join(",")).join("\n") + "\n");
+  };
 }
 
 // ---- 資産の推移（history.py が毎日1行ずつ書き足す history.enc.json を読む） ----
@@ -386,13 +740,11 @@ async function drawHistory() {
   const stop = t => { note.textContent = t; ["histkind", "histspan", "histchart", "histtbl-d"].forEach(i => { $(i).style.display = "none"; }); };
   let H;
   try {
-    const r = await fetch("history.enc.json", { cache: "no-cache" });
-    if (r.status === 404) return stop("まだ記録がありません。次の自動更新から、毎日の合計を1日分ずつ記録します。");
-    if (!r.ok) throw new Error("応答 " + r.status);
-    H = (await decryptData(await r.json(), window.KABU_PASS)).rows.map(([date, value, cost, gross, net, n]) => ({ date, value, cost, gross, net, n, pl: value - cost }));
+    const D = await loadHist();
+    if (!D?.rows?.length) return stop("まだ記録がありません。次に株価が更新されたときから、毎日の合計を1日分ずつ記録します。");
+    H = D.rows.map(([date, value, cost, gross, net, n]) => ({ date, value, cost, gross, net, n, pl: value - cost }));
   } catch (e) { return stop("資産の推移を読めませんでした。ページを開き直してください。"); }
-  if (!H.length) return stop("まだ記録がありません。");
-  const KIND = { value: [["value", "評価額", "#257de0"], ["cost", "取得金額", "#f47230"]], pl: [["pl", "評価損益", "#257de0"]], div: [["gross", "税引前", "#257de0"], ["net", "税引後", "#f47230"]] };
+  const KIND = { value: [["value", "評価額", 0], ["cost", "取得金額", 1]], pl: [["pl", "評価損益", 0]], div: [["gross", "税引前", 0], ["net", "税引後", 1]] };
   const pick = (id, key, def) => {
     const btns = [...document.querySelectorAll("#" + id + " button")], ok = btns.map(b => b.dataset.v);
     let v = localStorage.getItem(key); if (!ok.includes(v)) v = def;
@@ -407,10 +759,10 @@ async function drawHistory() {
   function draw() {
     let R = H; const m = +span();
     if (m) { const d = new Date(H[H.length - 1].date + "T00:00:00Z"); d.setUTCMonth(d.getUTCMonth() - m); const from = d.toISOString().slice(0, 10); R = H.filter(h => h.date >= from); }
-    note.textContent = `${H[0].date} から ${H.length}日分を記録しています。` + (H.length < 2 ? "2日分たまると、線になります。" : "") + "買い増しや売却をした日は、評価額と取得金額が両方動きます。";
+    note.textContent = `${H[0].date} から ${H.length}日分を記録しています。` + (H.length < 2 ? "2日分たまると、線になります。" : "") + (window.KABU_DATA?.stocks?.some(s => s.priceDate && CALC.diff(s.priceDate, H[H.length - 1].date) > 5) ? "【注意】最近の分が記録されていません。GitHub の「Actions」で「その日の合計を記録する」の表示を見てください。" : "") + "買い増しや売却をした日は、評価額と取得金額が両方動きます。";
     if (!window.Chart) return;
     Chart.getChart("cHist")?.destroy();
-    const K = KIND[kind()];
+    const K = KIND[kind()].map(([k, l, i]) => [k, l, tc(PIE_LIGHT, PIE_DARK)[i]]);
     new Chart($("cHist"), { type: "line",
       data: { labels: R.map(h => h.date), datasets: K.map(([k, label, c]) => ({ label, data: R.map(h => h[k]), borderColor: c, backgroundColor: c, borderWidth: 2, pointRadius: R.length < 15 ? 4 : 0, pointHoverRadius: 5, tension: 0 })) },
       options: { responsive: true, maintainAspectRatio: false, animation: false, interaction: { mode: "index", intersect: false },
@@ -418,6 +770,7 @@ async function drawHistory() {
           y: { ticks: { precision: 0, callback: v => Math.abs(v) >= 10000 ? fmt(v / 10000, v % 10000 ? 1 : 0) + "万" : fmt(v) } } },
         plugins: { legend: { display: K.length > 1, position: "bottom" }, tooltip: { callbacks: { label: t => ` ${t.dataset.label}：${fmt(t.raw)} 円` } } } } });
   }
+  onTheme(draw);
   draw();
 }
 
@@ -468,6 +821,7 @@ function render(D) {
 
   drawSectors(S);
   drawHistory();
+  loadExtras(S, T);
 
   // 列の定義（シート3の並び＋SBIアプリの列）
   const C = [
@@ -594,7 +948,10 @@ function render(D) {
       ["年間受取（税引前／税引後）", dash(s.annualGross) + " ／ " + dash(s.annualNet) + " 円"],
       ["税引後利回り（取得）", pct(s.netYield, 2, false)], ["配当利回り（現在値・予想）", pct(s.forecastPS != null && s.price ? s.forecastPS / s.price : null, 2, false)],
       ["支払月", payM || "—"], ["決算月", s.fiscalYearEndMonth ? s.fiscalYearEndMonth + "月" : "—"], ["優待", yutaiTag(s)],
+      ["この1年の安値〜高値", s.low52 && s.high52 ? `${fmt(s.low52, s.low52 % 1 ? 1 : 0)} 〜 ${fmt(s.high52, s.high52 % 1 ? 1 : 0)} 円` : "—"],
+      ["次の決算発表", s.nextEarnings ? s.nextEarnings + (s.earningsEstimated ? "（予想）" : "") : "—"],
     ].map(([l, v]) => `<div><div class="l">${l}</div><div class="v">${v}</div></div>`).join("")
+      + (window.KABU_MEMO?.[s.code] ? `<div style="grid-column:1/-1"><div class="l">メモ</div><div style="white-space:pre-wrap">${escH(window.KABU_MEMO[s.code])}</div></div>` : "")
       + (s.errors && s.errors.length ? `<div style="grid-column:1/-1" class="err">取得エラー：${s.errors.join(" / ")}</div>` : "");
     document.getElementById("dmon").innerHTML = `<thead><tr><th class="l"></th>${MONTHS.map(m => `<th>${m}月</th>`).join("")}<th>年間</th></tr></thead>
       <tbody><tr><td class="l">1株配当</td>${MONTHS.map(m => `<td>${s.monthDiv[m] != null ? fmt(s.monthDiv[m], 2) : ""}</td>`).join("")}<td>${dash(s.annualPS, 2)}</td></tr>
@@ -605,7 +962,7 @@ function render(D) {
     if (window.Chart) cDiv = new Chart(document.getElementById("cDiv"), {
       type: "bar",
       data: { labels: hist.map(h => h.fy + "年" + (s.fiscalYearEndMonth ? s.fiscalYearEndMonth + "月期" : "")),
-              datasets: [{ label: "1株配当（円）", data: hist.map(h => h.amount), backgroundColor: hist.map(h => h.partial ? "#b6cdf5" : "#1f6feb") }] },
+              datasets: [{ label: "1株配当（円）", data: hist.map(h => h.amount), backgroundColor: hist.map(h => h.partial ? tc("#b6cdf5", "#2f4a78") : tc("#1f6feb", "#338ced")) }] },
       options: { maintainAspectRatio: false, plugins: { legend: { display: false },
         tooltip: { callbacks: { label: c => fmt(c.raw, 2) + " 円" + (hist[c.dataIndex].partial ? "（年度途中）" : "") } } },
         scales: { y: { beginAtZero: true } } }
@@ -618,9 +975,9 @@ function render(D) {
     if (cFin) cFin.destroy();
     if (window.Chart) cFin = new Chart(document.getElementById("cFin"), {
       data: { labels: fin.map(f => f.fy), datasets: [
-        { type: "bar", label: "売上高", data: fin.map(f => oku(f.revenue)), backgroundColor: "#c9d6ea", yAxisID: "y" },
-        { type: "line", label: "営業利益", data: fin.map(f => oku(f.operatingIncome)), borderColor: "#d1242f", backgroundColor: "#d1242f", yAxisID: "y2", tension: .2 },
-        { type: "line", label: "純利益", data: fin.map(f => oku(f.netIncome)), borderColor: "#1a7f37", backgroundColor: "#1a7f37", yAxisID: "y2", tension: .2 } ] },
+        { type: "bar", label: "売上高", data: fin.map(f => oku(f.revenue)), backgroundColor: tc("#c9d6ea", "#43526a"), yAxisID: "y" },
+        { type: "line", label: "営業利益", data: fin.map(f => oku(f.operatingIncome)), borderColor: tc("#d1242f", "#ff8078"), backgroundColor: tc("#d1242f", "#ff8078"), yAxisID: "y2", tension: .2 },
+        { type: "line", label: "純利益", data: fin.map(f => oku(f.netIncome)), borderColor: tc("#1a7f37", "#56d364"), backgroundColor: tc("#1a7f37", "#56d364"), yAxisID: "y2", tension: .2 } ] },
       options: { maintainAspectRatio: false, interaction: { mode: "index", intersect: false },
         plugins: { tooltip: { callbacks: { label: c => c.dataset.label + "：" + fmt(c.raw) + " 億円" } } },
         scales: { y: { position: "left", beginAtZero: true, title: { display: true, text: "売上高" } },
@@ -652,18 +1009,22 @@ function render(D) {
   detail.addEventListener("click", e => { if (e.target === detail) closeDetail(); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && detail.classList.contains("open")) closeDetail(); });
   document.getElementById("tbl").addEventListener("click", e => { if (e.target.closest("tbody tr[data-code]")) openedByClick = true; }, true);
+  document.getElementById("topinfo").addEventListener("click", e => { if (e.target.closest("a")) openedByClick = true; }, true);
   window.addEventListener("hashchange", route);
+  onTheme(() => { if (detail.classList.contains("open")) route(); });
   route();
 }
 
 // ---- 銘柄の編集（保有銘柄を合言葉で暗号化し、GitHub の holdings.enc.json に保存する） ----
 const ED = (() => {
-  const HEAD = ["コード", "銘柄名", "セクター", "株数", "NISA株数", "取得単価", "優待", "優待内容", "支払日上書き", "IRリンク"];
-  const W = { "コード": 70, "銘柄名": 150, "セクター": 90, "株数": 80, "NISA株数": 80, "取得単価": 90, "優待": 80, "優待内容": 160, "支払日上書き": 130, "IRリンク": 200 };
+  const HEAD = ["コード", "銘柄名", "セクター", "株数", "NISA株数", "取得単価", "優待", "優待内容", "支払日上書き", "IRリンク", "メモ"];
+  const W = { "コード": 70, "銘柄名": 150, "セクター": 90, "株数": 80, "NISA株数": 80, "取得単価": 90, "優待": 80, "優待内容": 160, "支払日上書き": 130, "IRリンク": 200, "メモ": 260 };
   const NUMS = ["株数", "NISA株数", "取得単価"];
   const FILE = "holdings.enc.json", GH_KEY = "kabu-gh", ITER = 310000;
   const $ = id => document.getElementById(id);
-  let rows = [], sha = null, token = null, repo = null, dirty = false;
+  let rows = [], sha = null, token = null, repo = null, dirty = false, busy = false, loading = 0;
+  let dayShown = "";
+  let book = {};  // 保有銘柄のファイルに一緒に入れる、売買の記録（trades）・配当の目標（goal）・直した配当額（divfix）
   let master = null, masterLoad = null;  // 上場銘柄の一覧（コード → {name, sector}）
 
   // CSV（カンマ区切り。「"」で囲んだ値の中のカンマ・改行にも対応）
@@ -692,7 +1053,7 @@ const ED = (() => {
   }
 
   // 暗号化（fetch.py の encrypt / decrypt と同じ手順）
-  const b64 = u => btoa(String.fromCharCode(...u));
+  const b64 = u => { let t = ""; for (let i = 0; i < u.length; i += 8192) t += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(t); };  // 長いと一度に変換できないので、分けて変換する
   async function encrypt(obj, pass) {
     const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
     const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
@@ -802,6 +1163,7 @@ const ED = (() => {
   const show = (...ids) => ["edoff", "edconn", "edimport", "edmain"].forEach(i => { $(i).style.display = ids.includes(i) ? "" : "none"; });
   function table() {
     const t = $("edtbl");
+    $("tcodes").innerHTML = rows.map(r => `<option value="${escH(r["コード"])}">${escH(r["銘柄名"])}</option>`).join("");
     t.innerHTML = "<thead><tr>" + HEAD.map(h => `<th>${h}</th>`).join("") + "<th></th></tr></thead><tbody></tbody>";
     const tb = t.tBodies[0];
     rows.forEach((r, i) => {
@@ -842,30 +1204,94 @@ const ED = (() => {
     return errs;
   }
 
+  // 読み込みが終わるまで、表を操作できなくする（途中で入れた内容が、読み込んだ内容で消えるのを防ぐ）
   async function load() {
+    loading++; $("edmain").inert = true;
+    try { return await loadNow(); } finally { if (!--loading) $("edmain").inert = false; }
+  }
+  async function loadNow() {
     if (!master) { masterLoad = null; loadMaster(); }
     msg("GitHub から読み込んでいます…");
     const f = await gh(`contents/${FILE}`);
-    if (!f) { sha = null; rows = []; show("edconn", "edimport"); msg(""); return; }
+    if (!f) { sha = null; rows = []; book = {}; show("edconn", "edimport"); msg(""); return; }
     sha = f.sha;
     const E = JSON.parse(atob(f.content.replace(/\s/g, "")));
     const H = await decryptData(E, window.KABU_PASS).catch(() => { throw new Error("保有銘柄のファイルを開けませんでした。今の合言葉とは別の合言葉で保存されています。"); });
-    rows = fromCSV(H.csv);
+    rows = fromCSV(H.csv); book = { ...H }; delete book.csv;
+    $("goal").value = book.goal || "";
+    setBook({ ...book, csv: H.csv });
     dirty = false; table(); show("edmain"); msg(`${rows.length}銘柄を読み込みました。`, "ok");
+  }
+  function download(name, text) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob(["\ufeff" + text], { type: "text/csv" }));  // 先頭の印は、Excel での文字化けを防ぐ
+    a.download = `${name}_${CALC.today().replace(/-/g, "")}.csv`;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   }
   async function save() {
     const errs = check();
-    if (errs.length) return msg("直してから保存してください。\n" + errs.join("\n"), "ng");
-    if (!rows.length && !confirm("保有銘柄が0件です。このまま保存しますか？")) return;
-    $("edsave").disabled = true; msg("暗号化して保存しています…");
+    if (errs.length) { msg("直してから保存してください。\n" + errs.join("\n"), "ng"); return false; }
+    if (!rows.length && !confirm("保有銘柄が0件です。このまま保存しますか？")) { msg("保存をやめました。", "ng"); return false; }
+    (book.trades || []).forEach(t => { if (!t.name) t.name = rows.find(r => r["コード"] === t.code)?.["銘柄名"] || ""; });
+    $("edsave").disabled = true; $("edmain").inert = true;  // 保存中に入れた内容が、保存済みと扱われるのを防ぐ
+    msg("暗号化して保存しています…");
     try {
-      const enc = await encrypt({ csv: toCSV(rows) }, window.KABU_PASS);
+      const data = { ...book, csv: toCSV(rows) }, enc = await encrypt(data, window.KABU_PASS);
       const res = await gh(`contents/${FILE}`, { method: "PUT", body: JSON.stringify({
         message: "保有銘柄の更新", content: btoa(JSON.stringify(enc)), ...(sha ? { sha } : {}) }) });
-      sha = res.content.sha; dirty = false; table();
+      sha = res.content.sha; dirty = false; table(); setBook(JSON.parse(JSON.stringify(data)));
       msg("保存しました。GitHub が株価などを取り直しています。数分後にページを再読み込みすると反映されます。\n進み具合は、GitHub の「Actions」タブで見られます。", "ok");
-    } catch (e) { msg("保存できませんでした。" + e.message, "ng"); }
-    finally { $("edsave").disabled = false; }
+      return true;
+    } catch (e) { msg("保存できませんでした。" + e.message, "ng"); return false; }
+    finally { $("edsave").disabled = false; if (!loading) $("edmain").inert = false; }
+  }
+
+  // 保存してある保有銘柄のファイルを読むだけ（画面の表は変えない）。この端末で接続済みなら GitHub から、そうでなければ公開ページから読む
+  async function readBook() {
+    let E = null;
+    try { if (await connect()) { const f = await gh(`contents/${FILE}`); if (f) E = JSON.parse(atob(f.content.replace(/\s/g, ""))); } } catch (e) { /* 公開ページから読む */ }
+    if (!E) { const r = await fetch(FILE, { cache: "no-cache" }); if (r.ok) E = await r.json(); }
+    return E && decryptData(E, window.KABU_PASS);
+  }
+  // この端末に保存した接続を使えるようにする。保存していなければ false
+  async function connect() {
+    const saved = JSON.parse(localStorage.getItem(GH_KEY) || "null");
+    if (!saved) return false;
+    repo = saved.repo;
+    token = token || (await decryptData(saved.tok, window.KABU_PASS).catch(() => { throw new Error("この端末に保存したトークンを開けませんでした。リポジトリとアクセストークンを入れ直して、「接続する」を押してください。"); })).t;
+    return true;
+  }
+  // 「記録」の画面からの変更：最新を読み直し、fn で変えて、すぐ保存する
+  async function change(fn) {
+    if (busy) throw new Error("保存中です。終わってから、もう一度押してください。");
+    if (dirty) throw new Error("「銘柄の編集」に、まだ保存していない変更があります。先に保存するか、「GitHub から読み直す」を押してください。");
+    busy = true;
+    try {
+      if (!await connect()) throw new Error("この端末は GitHub に接続していません。「銘柄の編集」で接続を設定してください。");
+      await load();
+      if (!sha) throw new Error("保有銘柄のファイルが GitHub にありません。");
+      const r = fn({ rows, book });
+      if (!await save()) { const m = $("edmsg").textContent; await load().catch(() => {}); throw new Error(m); }
+      return r;
+    } finally { busy = false; }
+  }
+  // 「売買・配当・分割を記録する」の「表に入れる」
+  function addTrade() {
+    if (loading) return msg("読み込んでいます。終わってから、もう一度押してください。", "ng");
+    const n = id => CALC.num($(id).value.normalize("NFKC")), t = { t: $("tt").value, date: $("td").value, code: normCode($("tc").value), shares: n("tn"), price: n("tp"), fee: n("tf"), acc: $("ta").value, ratio: n("tr"), net: n("tnet"), gross: n("tgross") };
+    rows.forEach(r => { r["コード"] = normCode(r["コード"]); });
+    if (t.t === "div") t.name = EX.S.find(s => s.code === t.code)?.name || master?.get(t.code)?.name || "";
+    if (t.t === "div" && t.net > 0 && CALC.dividends(EX.hist?.divs || [], {}, book.trades || [], TAX).some(d => d.code === t.code && Math.abs(CALC.diff(d.pay, t.date)) <= 45)
+      && !confirm("同じ銘柄の近い時期の配当が、もう「記録」にあります。二重に数えないように、金額が違うときは「記録」の「金額を直す」を使ってください。\n別の配当として足しますか？")) return msg("配当を足すのをやめました。", "ng");
+    const x = CALC.applyTrade(rows, t, Object.fromEntries(HEAD.map(h => [h, h === "NISA株数" ? "0" : ""])));
+    if (x.err) return msg(x.err, "ng");
+    (book.trades ||= []).push(x.rec); dirty = true; table();
+    const a = x.rec.after, b = x.rec.before, tail = "\nまだ保存していません。「保存して反映する」を押してください。";
+    const text = t.t === "div" ? "配当を記録しました。" : t.t === "sell" ? `売りを記録しました。売却損益は ${pm(x.rec.pl)} 円です。` + (a ? `残りは ${fmt(+a["株数"])} 株です。` : "全部売ったので、表から行を消しました。")
+      : `${t.t === "buy" ? "買い" : "分割"}を記録しました。株数 ${fmt(+(b?.["株数"] || 0))} → ${fmt(+a["株数"])}、取得単価 ${b ? fmt(+b["取得単価"], 2) : "—"} → ${fmt(+a["取得単価"], 2)} 円`;
+    ["tn", "tp", "tf", "tr", "tnet", "tgross"].forEach(i => { $(i).value = ""; });
+    const done = () => msg(text + tail, "ok");
+    if (x.isNew) autofill(rows.at(-1), $("edtbl").tBodies[0].lastElementChild, true).then(() => msg(text + (rows.at(-1)?.["銘柄名"] ? "" : "\n銘柄名は自動で入りませんでした。表の「銘柄名」と「セクター」を手で入れてください。") + tail, "ok")); else done();
   }
 
   async function open() {
@@ -874,8 +1300,9 @@ const ED = (() => {
     $("ghrepo").value = saved?.repo || guessRepo();
     if (!saved) { show("edconn"); return msg("最初に、GitHub との接続を設定してください。"); }
     try {
-      repo = saved.repo; token = token || (await decryptData(saved.tok, window.KABU_PASS).catch(() => { throw new Error("この端末に保存したトークンを開けませんでした。リポジトリとアクセストークンを入れ直して、「接続する」を押してください。"); })).t;
-      if (rows.length && dirty) return show("edmain");
+      await connect();
+      if ($("td").value === dayShown) $("td").value = dayShown = CALC.today();  // 開いたまま日をまたいだとき
+      if (dirty) return show("edmain");
       await load();
     } catch (e) { show("edconn", "edmain"); $("edmain").style.display = rows.length ? "" : "none"; msg(e.message, "ng"); }
   }
@@ -911,18 +1338,20 @@ const ED = (() => {
       $("edtbl").tBodies[0].lastElementChild.querySelector("input").focus(); };
     $("edreload").onclick = async () => { if (dirty && !confirm("直した内容を取り消して、GitHub から読み直しますか？")) return; try { await load(); } catch (e) { msg(e.message, "ng"); } };
     $("edsave").onclick = save;
+    $("tadd").onclick = addTrade;
+    const kind = () => document.querySelectorAll("#tform [data-for]").forEach(l => { l.style.display = l.dataset.for.split(" ").includes($("tt").value) ? "" : "none"; });
+    $("tt").onchange = kind; kind(); $("td").value = dayShown = CALC.today();
+    $("goal").oninput = () => { book.goal = CALC.num($("goal").value.normalize("NFKC")) || 0; dirty = true; };
     $("edcsv").onclick = () => {
-      const a = document.createElement("a"), t = new Date(), p = n => String(n).padStart(2, "0");
-      a.href = URL.createObjectURL(new Blob(["\ufeff" + toCSV(rows)], { type: "text/csv" }));  // 先頭の印は、Excel での文字化けを防ぐ
-      a.download = `保有銘柄_${t.getFullYear()}${p(t.getMonth() + 1)}${p(t.getDate())}.csv`;
-      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+      download("保有銘柄", toCSV(rows));
       msg(`${rows.length}銘柄をCSVに保存しました。` + (dirty ? "まだ「保存して反映する」を押していない変更も入っています。" : ""), "ok");
     };
     window.addEventListener("beforeunload", e => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
   }
-  return { init, parseCSV, toCSV, fromCSV, encrypt };
+  return { init, parseCSV, toCSV, fromCSV, encrypt, readBook, change, cell, download };
 })();
 
+{ const t = document.getElementById("theme"); t.value = window.THEME?.mode() || "auto"; t.onchange = () => window.THEME?.set(t.value); }
 boot();
 ED.init();
 </script>

@@ -160,7 +160,10 @@ def fetch_one(h: dict, today: dt.date) -> dict:
 
     # --- 株価（現在値・前日比・前月比） ---
     try:
-        hist = tk.history(period="3mo", interval="1d", auto_adjust=False)["Close"].dropna()
+        table = tk.history(period="3mo", interval="1d", auto_adjust=False)
+        if "Stock Splits" in table:  # 株式分割（1株が何株になったか）。画面の「お知らせ」に使う
+            s["splits"] = [{"date": d.date().isoformat(), "ratio": float(v)} for d, v in table["Stock Splits"].items() if v and v > 0]
+        hist = table["Close"].dropna()
         s["price"] = num(hist.iloc[-1])
         s["priceDate"] = hist.index[-1].date().isoformat()
         s["prevClose"] = num(hist.iloc[-2]) if len(hist) > 1 else None
@@ -186,6 +189,14 @@ def fetch_one(h: dict, today: dt.date) -> dict:
     s["pbr"] = num(info.get("priceToBook"))
     if info.get("exDividendDate"):
         s["nextExDate"] = dt.datetime.fromtimestamp(info["exDividendDate"], dt.timezone.utc).date().isoformat()
+    s["high52"] = num(info.get("fiftyTwoWeekHigh"))
+    s["low52"] = num(info.get("fiftyTwoWeekLow"))
+    # 決算発表の予定日（Yahoo の予想のことが多い）
+    days = [dt.datetime.fromtimestamp(info[k], JST).date() for k in ("earningsTimestampStart", "earningsTimestamp") if info.get(k)]
+    ahead = [d for d in days if d >= today]
+    if ahead:
+        s["nextEarnings"] = min(ahead).isoformat()
+        s["earningsEstimated"] = bool(info.get("isEarningsDateEstimate", True))
     fye = fye_month or 3  # 分からないときは3月決算とみなす
 
     # --- 配当 ---
@@ -256,7 +267,7 @@ def merge_previous(s: dict, prev: dict | None) -> dict:
     if not prev:
         return s
     for k in ("price", "priceDate", "prevClose", "monthAgoClose", "fiscalYearEndMonth", "per", "pbr", "nextExDate",
-              "financials", "financialsSource"):
+              "high52", "low52", "nextEarnings", "earningsEstimated", "financials", "financialsSource"):
         if s.get(k) in (None, []) and prev.get(k) not in (None, []):
             s[k] = prev[k]
     if not s.get("dividends", {}).get("events") and prev.get("dividends"):
